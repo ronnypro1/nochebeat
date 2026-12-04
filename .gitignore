@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+*.mp3
+*.flac
+*.ogg
+*.opus
+*.m4a
+*.wav
+cover.*
+folder.jpg

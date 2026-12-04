@@ -1,1 +1,26 @@
-# nochebeat
+# NocheBeat
+
+Reproductor de música local para Linux, hecho con Python, PySide6 y mpv.
+
+## Instalar (Arch / CachyOS)
+
+    sudo pacman -S --needed pyside6 qt6-svg mpv python-mpv python-mutagen python-numpy ffmpeg
+
+## Ejecutar
+
+    python nochebeat.py
+
+## Funciones
+
+- Abrir una carpeta de música (incluye subcarpetas)
+- Reproducir, pausar, anterior, siguiente, progreso y volumen
+- Repetir: no, lista, cola o canción
+- Cola: clic derecho sobre una canción, "Añadir a la cola"
+- Carátula incrustada o `cover.jpg`
+- Visualizador que sigue el audio
+- Ecualizador de graves, medios y agudos
+
+## Pendiente
+
+- Color según la carátula y ajustes
+- MPRIS
