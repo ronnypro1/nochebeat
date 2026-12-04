@@ -10,6 +10,10 @@ Reproductor de música local para Linux, hecho con Python, PySide6 y mpv.
 
     python nochebeat.py
 
+Para añadirlo al menú de aplicaciones:
+
+    python install.py
+
 ## Funciones
 
 - Abrir una carpeta de música (incluye subcarpetas)

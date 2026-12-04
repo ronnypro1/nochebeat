@@ -17,6 +17,7 @@ XML = f"""
   <property name="CanRaise" type="b" access="read"/>
   <property name="HasTrackList" type="b" access="read"/>
   <property name="Identity" type="s" access="read"/>
+  <property name="DesktopEntry" type="s" access="read"/>
   <property name="SupportedUriSchemes" type="as" access="read"/>
   <property name="SupportedMimeTypes" type="as" access="read"/>
  </interface>
@@ -154,6 +155,8 @@ class Mpris:
             return GLib.Variant("d", 1.0)
         if name == "Identity":
             return GLib.Variant("s", "NocheBeat")
+        if name == "DesktopEntry":
+            return GLib.Variant("s", "nochebeat")
         if name.startswith("Supported"):
             return GLib.Variant("as", [])
         return GLib.Variant("b", name != "HasTrackList")

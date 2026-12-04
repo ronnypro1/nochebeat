@@ -490,6 +490,9 @@ class Window(QWidget):
 
 def main():
     app = QApplication(sys.argv)
+    app.setApplicationName("nochebeat")
+    app.setDesktopFileName("nochebeat")  # une la ventana con su acceso directo
+    app.setWindowIcon(QIcon(str(Path(__file__).with_name("nochebeat.svg"))))
     app.setStyleSheet(STYLE)
     locale.setlocale(locale.LC_NUMERIC, "C")  # mpv lo exige después de iniciar Qt
     window = Window()
