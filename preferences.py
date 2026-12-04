@@ -1,5 +1,5 @@
 """Ventana de ajustes y sus valores guardados."""
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QDialog, QHBoxLayout, QLabel,
                                QPushButton, QVBoxLayout)
@@ -19,6 +19,8 @@ class Preferences(QDialog):
 
     def __init__(self, settings, parent=None):
         super().__init__(parent)
+        self.setWindowFlags(Qt.Popup)  # se cierra al hacer clic fuera
+        self.setAttribute(Qt.WA_NoMouseReplay)
         self.settings = settings
         self.setWindowTitle("Ajustes")
         layout = QVBoxLayout(self)
@@ -64,6 +66,8 @@ class Preferences(QDialog):
             self.changed.emit()
 
     def custom(self):
-        color = QColorDialog.getColor(QColor(self.color()), self, "Color de acento")
+        self.close()
+        color = QColorDialog.getColor(QColor(self.color()), self.parentWidget(),
+                                      "Color de acento")
         if color.isValid():
             self.pick(color.name())

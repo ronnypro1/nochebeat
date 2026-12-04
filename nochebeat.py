@@ -323,7 +323,8 @@ class Window(QWidget):
         """Aplica el color de acento a toda la ventana."""
         self.accent = color
         height = 24 if self.preferences.enabled("compact") else 34
-        self.setStyleSheet(style(color) + f"QTreeWidget::item {{ height: {height}px; }}"
+        self.setStyleSheet(style(color) + f"QDialog {{ border: 1px solid {color}; }}"
+                           + f"QTreeWidget::item {{ height: {height}px; }}"
                            f"QCheckBox::indicator:checked {{ background: {color}; }}"
                            "QCheckBox::indicator { width: 16px; height: 16px; border-radius: 4px;"
                            " border: 1px solid #c3b8d4; }")
@@ -415,6 +416,10 @@ class Window(QWidget):
         self.equalizer.close()
         self.preferences.close()
         if opening:
+            # Encima de los controles, pegado al borde derecho.
+            panel.adjustSize()
+            corner = self.mapToGlobal(self.rect().bottomRight())
+            panel.move(corner.x() - panel.width() - 12, corner.y() - panel.height() - 70)
             panel.show()
 
     def set_gains(self, gains):
