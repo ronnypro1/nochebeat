@@ -18,6 +18,12 @@ from equalizer import Equalizer, mpv_filter
 from preferences import Preferences
 from visualizer import Visualizer
 
+try:  # sin python-gobject la app funciona igual, pero sin control desde la barra
+    from gi.repository import GLib
+    from mpris import Mpris
+except ImportError:
+    Mpris = None
+
 ACCENT = "#ff4fd8"
 FORMATS = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".wav"}
 MODES = ["off", "list", "queue", "one"]
@@ -135,6 +141,7 @@ class Window(QWidget):
         self.accent = ACCENT
         self.artwork = QPixmap()  # carátula original
         self.preferences = Preferences(self.settings, self)
+        self.mpris = None  # se crea más abajo, con todo lo demás listo
         self.build()
         self.preferences.changed.connect(self.apply_preferences)
         try:
@@ -145,6 +152,12 @@ class Window(QWidget):
         self.equalizer.changed.connect(self.set_gains)
         self.player.af = mpv_filter(self.gains)
         self.apply_preferences()
+        if Mpris:
+            try:
+                cache = QStandardPaths.writableLocation(QStandardPaths.CacheLocation)
+                self.mpris = Mpris(self, Path(cache) / "nochebeat")
+            except GLib.Error as error:
+                print(f"Sin MPRIS: {error}", file=sys.stderr)
         folder = self.settings.value("folder", "") or QStandardPaths.writableLocation(
             QStandardPaths.MusicLocation)
         if folder and Path(folder).is_dir():
@@ -225,7 +238,7 @@ class Window(QWidget):
         self.progress.setRange(0, 1000)
         self.progress.sliderReleased.connect(self.seek)
         self.time = QLabel("00:00")
-        volume = QSlider(Qt.Horizontal)
+        volume = self.volume = QSlider(Qt.Horizontal)
         volume.setRange(0, 100)
         volume.setFixedWidth(100)
         volume.setToolTip("Volumen")
@@ -300,6 +313,8 @@ class Window(QWidget):
         self.play_button.setIcon(icon("pause", "#17121f"))
         pixmap = QPixmap()
         data = read_cover(song["path"])
+        if self.mpris:
+            self.mpris.new_song(song, data)
         if data:
             pixmap.loadFromData(data)
         self.artwork = pixmap
@@ -396,8 +411,16 @@ class Window(QWidget):
         self.player.pause = not self.player.pause
         self.play_button.setIcon(icon("play" if self.player.pause else "pause", "#17121f"))
 
+    def stop(self):
+        self.player.pause = True
+        self.player.seek(0, "absolute")
+        self.play_button.setIcon(icon("play", "#17121f"))
+
     def cycle_mode(self):
-        self.mode = MODES[(MODES.index(self.mode) + 1) % len(MODES)]
+        self.set_mode(MODES[(MODES.index(self.mode) + 1) % len(MODES)])
+
+    def set_mode(self, mode):
+        self.mode = mode
         self.settings.setValue("mode", self.mode)
         self.show_mode()
 
@@ -437,6 +460,9 @@ class Window(QWidget):
         self.visualizer.advance(self.player.time_pos if playing else None)
 
     def tick(self):
+        if self.mpris:
+            GLib.MainContext.default().iteration(False)  # atiende a la barra
+            self.mpris.update()
         if not self.current:
             return
         at, total = self.player.time_pos, self.player.duration
@@ -455,6 +481,9 @@ class Window(QWidget):
         self.timer.stop()
         self.frames.stop()
         self.visualizer.stop()
+        if self.mpris:
+            self.mpris.close()
+            self.mpris = None
         self.player.terminate()
         super().closeEvent(event)
 
