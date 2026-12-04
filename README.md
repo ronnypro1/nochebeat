@@ -19,8 +19,9 @@ Reproductor de música local para Linux, hecho con Python, PySide6 y mpv.
 - Carátula incrustada o `cover.jpg`
 - Visualizador que sigue el audio
 - Ecualizador de graves, medios y agudos
+- Color de la interfaz según la carátula
 
 ## Pendiente
 
-- Color según la carátula y ajustes
+- Ajustes
 - MPRIS

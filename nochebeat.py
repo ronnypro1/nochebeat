@@ -7,12 +7,13 @@ from pathlib import Path
 import mpv
 import mutagen
 from PySide6.QtCore import QByteArray, QSettings, QSize, QStandardPaths, Qt, QTimer
-from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QHeaderView,
                                QLabel, QMenu, QPushButton, QSlider, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from colors import accent_from
 from equalizer import Equalizer, mpv_filter
 from visualizer import Visualizer
 
@@ -36,22 +37,26 @@ ICONS = {
     "queue": LOOP + '<path d="M9 10h6M9 14h6"/>',
     "one": LOOP + '<path d="M11 10h1v5"/>',
 }
-STYLE = f"""
+def style(accent):
+    return f"""
 QWidget {{ background: #17121f; color: #eef2f4; font-size: 14px; }}
 QTreeWidget {{ background: #201a2b; border: 0; border-radius: 10px; }}
 QTreeWidget::item {{ height: 34px; }}
-QTreeWidget::item:selected {{ background: #3d2b4f; color: {ACCENT}; }}
+QTreeWidget::item:selected {{ background: #3d2b4f; color: {accent}; }}
 QHeaderView::section {{ background: #30263f; border: 0; padding: 6px; }}
 QPushButton {{ background: #30263f; border: 0; border-radius: 22px; padding: 10px; }}
 QPushButton:hover {{ background: #43365a; }}
-QPushButton#play {{ background: {ACCENT}; }}
+QPushButton#play {{ background: {accent}; }}
 QTabWidget::pane {{ border: 0; }}
 QTabBar::tab {{ padding: 8px 18px; background: #201a2b; }}
-QTabBar::tab:selected {{ background: #3d2b4f; color: {ACCENT}; }}
+QTabBar::tab:selected {{ background: #3d2b4f; color: {accent}; }}
 QSlider::groove:horizontal {{ height: 6px; background: #43365a; border-radius: 3px; }}
-QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 3px; }}
+QSlider::sub-page:horizontal {{ background: {accent}; border-radius: 3px; }}
 QSlider::handle:horizontal {{ width: 14px; margin: -4px 0; background: #ffffff; border-radius: 7px; }}
 """
+
+
+STYLE = style(ACCENT)
 
 
 def icon(name, color="#eef2f4"):
@@ -64,6 +69,12 @@ def icon(name, color="#eef2f4"):
     QSvgRenderer(QByteArray(svg.encode())).render(painter)
     painter.end()
     return QIcon(pixmap)
+
+
+def wrappable(text):
+    """Permite partir palabras muy largas bajo la carátula."""
+    return " ".join("\u200b".join(word[i:i + 8] for i in range(0, len(word), 8))
+                    if len(word) > 12 else word for word in text.split(" "))
 
 
 def clock(seconds):
@@ -119,6 +130,7 @@ class Window(QWidget):
         self.armed = False       # evita saltar dos veces al terminar
         saved = self.settings.value("mode", "list")
         self.mode = saved if saved in MODES else "list"
+        self.accent = ACCENT
         self.build()
         try:
             self.gains = [int(self.settings.value(f"eq{i}", 0)) for i in range(3)]
@@ -274,8 +286,8 @@ class Window(QWidget):
         self.player.play(song["path"])
         self.player.pause = False
         self.visualizer.load(song["path"])
-        self.title.setText(song["title"])
-        self.artist.setText(song["artist"] or "Artista desconocido")
+        self.title.setText(wrappable(song["title"]))
+        self.artist.setText(wrappable(song["artist"] or "Artista desconocido"))
         self.play_button.setIcon(icon("pause", "#17121f"))
         pixmap = QPixmap()
         data = read_cover(song["path"])
@@ -283,6 +295,15 @@ class Window(QWidget):
             pixmap.loadFromData(data)
         self.artwork = pixmap
         self.show_cover()
+        self.set_accent(accent_from(pixmap, ACCENT))
+
+    def set_accent(self, color):
+        """Aplica el color de acento a toda la ventana."""
+        self.accent = color
+        self.setStyleSheet(style(color))
+        self.visualizer.color = QColor(color)
+        self.visualizer.update()
+        self.show_mode()
 
     def show_cover(self):
         if self.artwork.isNull():
@@ -354,7 +375,7 @@ class Window(QWidget):
         self.show_mode()
 
     def show_mode(self):
-        self.repeat_button.setIcon(icon(self.mode, "#c3b8d4" if self.mode == "off" else ACCENT))
+        self.repeat_button.setIcon(icon(self.mode, "#c3b8d4" if self.mode == "off" else self.accent))
         self.repeat_button.setToolTip(MODE_NAMES[self.mode])
         self.repeat_button.setAccessibleName(MODE_NAMES[self.mode])
 
