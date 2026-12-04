@@ -138,9 +138,10 @@ class Window(QWidget):
         tree.setHeaderLabels(["Título", "Artista", "Tiempo"])
         tree.setRootIsDecorated(False)
         tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
+        tree.header().setSectionResizeMode(1, QHeaderView.Stretch)
         tree.header().setStretchLastSection(False)
-        tree.setColumnWidth(1, 180)
         tree.setColumnWidth(2, 70)
+        tree.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         return tree
 
     def build(self):
@@ -159,6 +160,7 @@ class Window(QWidget):
 
         self.cover = QLabel("Sin carátula")
         self.cover.setFixedSize(260, 260)
+        self.artwork = QPixmap()  # carátula original
         self.cover.setAlignment(Qt.AlignCenter)
         self.title = QLabel("NocheBeat")
         self.title.setStyleSheet("font-size: 18px; font-weight: bold;")
@@ -252,11 +254,27 @@ class Window(QWidget):
         self.play_button.setIcon(icon("pause", "#17121f"))
         pixmap = QPixmap()
         data = read_cover(song["path"])
-        if data and pixmap.loadFromData(data):
-            self.cover.setPixmap(pixmap.scaled(260, 260, Qt.KeepAspectRatio,
-                                               Qt.SmoothTransformation))
-        else:
+        if data:
+            pixmap.loadFromData(data)
+        self.artwork = pixmap
+        self.show_cover()
+
+    def show_cover(self):
+        if self.artwork.isNull():
             self.cover.setText("Sin carátula")
+        else:
+            self.cover.setPixmap(self.artwork.scaled(
+                self.cover.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+    def resizeEvent(self, event):
+        """En ventanas angostas la carátula cede espacio a la lista."""
+        super().resizeEvent(event)
+        side = 260 if self.width() >= 850 else 160
+        if side != self.cover.width():
+            self.cover.setFixedSize(side, side)
+            self.title.setMaximumWidth(side)
+            self.artist.setMaximumWidth(side)
+            self.show_cover()
 
     def play_at(self, index):
         if 0 <= index < len(self.songs):
