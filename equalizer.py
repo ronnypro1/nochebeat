@@ -21,6 +21,8 @@ class Equalizer(QDialog):
 
     def __init__(self, gains, parent=None):
         super().__init__(parent)
+        self.setWindowFlags(Qt.Popup)  # se cierra al hacer clic fuera
+        self.setAttribute(Qt.WA_NoMouseReplay)
         self.setWindowTitle("Ecualizador")
         self.setMinimumWidth(360)
         grid = QGridLayout(self)
@@ -45,6 +47,10 @@ class Equalizer(QDialog):
             button.clicked.connect(lambda _=False, p=preset: self.apply(p))
             presets.addWidget(button)
         grid.addLayout(presets, len(BANDS), 0, 1, 3)
+        close = QPushButton("✕ Cerrar")
+        close.setAutoDefault(False)
+        close.clicked.connect(lambda _=False: self.close())
+        grid.addWidget(close, len(BANDS) + 1, 0, 1, 3)
         self.show_values()
 
     def gains(self):

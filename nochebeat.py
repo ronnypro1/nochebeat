@@ -7,13 +7,15 @@ from pathlib import Path
 import mpv
 import mutagen
 from PySide6.QtCore import QByteArray, QSettings, QSize, QStandardPaths, Qt, QTimer
-from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QHeaderView,
                                QLabel, QMenu, QPushButton, QSlider, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from colors import accent_from
 from equalizer import Equalizer, mpv_filter
+from preferences import Preferences
 from visualizer import Visualizer
 
 ACCENT = "#ff4fd8"
@@ -30,28 +32,33 @@ ICONS = {
     "pause": '<path d="M8 5v14M16 5v14"/>',
     "eq": ('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/>'
            '<circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'),
+    "settings": ('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/>'
+                 '<path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
     "folder": '<path d="M3 6h6l2 3h10v10H3z"/>',
     "off": LOOP + '<path d="M4 3l16 18"/>',
     "list": LOOP,
     "queue": LOOP + '<path d="M9 10h6M9 14h6"/>',
     "one": LOOP + '<path d="M11 10h1v5"/>',
 }
-STYLE = f"""
+def style(accent):
+    return f"""
 QWidget {{ background: #17121f; color: #eef2f4; font-size: 14px; }}
 QTreeWidget {{ background: #201a2b; border: 0; border-radius: 10px; }}
-QTreeWidget::item {{ height: 34px; }}
-QTreeWidget::item:selected {{ background: #3d2b4f; color: {ACCENT}; }}
+QTreeWidget::item:selected {{ background: #3d2b4f; color: {accent}; }}
 QHeaderView::section {{ background: #30263f; border: 0; padding: 6px; }}
 QPushButton {{ background: #30263f; border: 0; border-radius: 22px; padding: 10px; }}
 QPushButton:hover {{ background: #43365a; }}
-QPushButton#play {{ background: {ACCENT}; }}
+QPushButton#play {{ background: {accent}; }}
 QTabWidget::pane {{ border: 0; }}
 QTabBar::tab {{ padding: 8px 18px; background: #201a2b; }}
-QTabBar::tab:selected {{ background: #3d2b4f; color: {ACCENT}; }}
+QTabBar::tab:selected {{ background: #3d2b4f; color: {accent}; }}
 QSlider::groove:horizontal {{ height: 6px; background: #43365a; border-radius: 3px; }}
-QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 3px; }}
+QSlider::sub-page:horizontal {{ background: {accent}; border-radius: 3px; }}
 QSlider::handle:horizontal {{ width: 14px; margin: -4px 0; background: #ffffff; border-radius: 7px; }}
 """
+
+
+STYLE = style(ACCENT)
 
 
 def icon(name, color="#eef2f4"):
@@ -64,6 +71,12 @@ def icon(name, color="#eef2f4"):
     QSvgRenderer(QByteArray(svg.encode())).render(painter)
     painter.end()
     return QIcon(pixmap)
+
+
+def wrappable(text):
+    """Permite partir palabras muy largas bajo la carátula."""
+    return " ".join("\u200b".join(word[i:i + 8] for i in range(0, len(word), 8))
+                    if len(word) > 12 else word for word in text.split(" "))
 
 
 def clock(seconds):
@@ -119,7 +132,11 @@ class Window(QWidget):
         self.armed = False       # evita saltar dos veces al terminar
         saved = self.settings.value("mode", "list")
         self.mode = saved if saved in MODES else "list"
+        self.accent = ACCENT
+        self.artwork = QPixmap()  # carátula original
+        self.preferences = Preferences(self.settings, self)
         self.build()
+        self.preferences.changed.connect(self.apply_preferences)
         try:
             self.gains = [int(self.settings.value(f"eq{i}", 0)) for i in range(3)]
         except (TypeError, ValueError):
@@ -127,6 +144,7 @@ class Window(QWidget):
         self.equalizer = Equalizer(self.gains, self)
         self.equalizer.changed.connect(self.set_gains)
         self.player.af = mpv_filter(self.gains)
+        self.apply_preferences()
         folder = self.settings.value("folder", "") or QStandardPaths.writableLocation(
             QStandardPaths.MusicLocation)
         if folder and Path(folder).is_dir():
@@ -175,7 +193,6 @@ class Window(QWidget):
 
         self.cover = QLabel("Sin carátula")
         self.cover.setFixedSize(260, 260)
-        self.artwork = QPixmap()  # carátula original
         self.cover.setAlignment(Qt.AlignCenter)
         self.title = QLabel("NocheBeat")
         self.title.setStyleSheet("font-size: 18px; font-weight: bold;")
@@ -219,14 +236,18 @@ class Window(QWidget):
         bar.addWidget(self.button("prev", "Anterior", self.previous))
         bar.addWidget(self.play_button)
         bar.addWidget(self.button("next", "Siguiente", self.next))
-        bar.addWidget(self.progress, 1)
-        bar.addWidget(self.time)
+        bar.addStretch()
         bar.addWidget(self.repeat_button)
-        bar.addWidget(self.button("eq", "Ecualizador", lambda: self.equalizer.show()))
+        bar.addWidget(self.button("eq", "Ecualizador", lambda: self.toggle_panel(self.equalizer)))
+        bar.addWidget(self.button("settings", "Ajustes", lambda: self.toggle_panel(self.preferences)))
         bar.addWidget(volume)
 
         layout = QVBoxLayout(self)
         layout.addLayout(top, 1)
+        seek_bar = QHBoxLayout()
+        seek_bar.addWidget(self.progress, 1)
+        seek_bar.addWidget(self.time)
+        layout.addLayout(seek_bar)
         layout.addLayout(bar)
 
     def row(self, song):
@@ -274,8 +295,8 @@ class Window(QWidget):
         self.player.play(song["path"])
         self.player.pause = False
         self.visualizer.load(song["path"])
-        self.title.setText(song["title"])
-        self.artist.setText(song["artist"] or "Artista desconocido")
+        self.title.setText(wrappable(song["title"]))
+        self.artist.setText(wrappable(song["artist"] or "Artista desconocido"))
         self.play_button.setIcon(icon("pause", "#17121f"))
         pixmap = QPixmap()
         data = read_cover(song["path"])
@@ -283,6 +304,33 @@ class Window(QWidget):
             pixmap.loadFromData(data)
         self.artwork = pixmap
         self.show_cover()
+        self.update_accent()
+
+    def update_accent(self):
+        fixed = self.preferences.color()
+        use_cover = self.preferences.enabled("cover_color")
+        self.set_accent(accent_from(self.artwork, fixed) if use_cover else fixed)
+
+    def apply_preferences(self):
+        wanted = self.preferences.enabled
+        self.visualizer.setVisible(wanted("visualizer"))
+        for tree in (self.list_view, self.queue_view):
+            tree.setColumnHidden(1, not wanted("artist"))
+            tree.setColumnHidden(2, not wanted("time"))
+        self.update_accent()
+
+    def set_accent(self, color):
+        """Aplica el color de acento a toda la ventana."""
+        self.accent = color
+        height = 24 if self.preferences.enabled("compact") else 34
+        self.setStyleSheet(style(color) + f"QDialog {{ border: 1px solid {color}; }}"
+                           + f"QTreeWidget::item {{ height: {height}px; }}"
+                           f"QCheckBox::indicator:checked {{ background: {color}; }}"
+                           "QCheckBox::indicator { width: 16px; height: 16px; border-radius: 4px;"
+                           " border: 1px solid #c3b8d4; }")
+        self.visualizer.color = QColor(color)
+        self.visualizer.update()
+        self.show_mode()
 
     def show_cover(self):
         if self.artwork.isNull():
@@ -354,13 +402,25 @@ class Window(QWidget):
         self.show_mode()
 
     def show_mode(self):
-        self.repeat_button.setIcon(icon(self.mode, "#c3b8d4" if self.mode == "off" else ACCENT))
+        self.repeat_button.setIcon(icon(self.mode, "#c3b8d4" if self.mode == "off" else self.accent))
         self.repeat_button.setToolTip(MODE_NAMES[self.mode])
         self.repeat_button.setAccessibleName(MODE_NAMES[self.mode])
 
     def set_volume(self, value):
         self.player.volume = value
         self.settings.setValue("volume", value)
+
+    def toggle_panel(self, panel):
+        """El mismo icono abre y cierra; solo hay un panel abierto a la vez."""
+        opening = not panel.isVisible()
+        self.equalizer.close()
+        self.preferences.close()
+        if opening:
+            # Encima de los controles, pegado al borde derecho.
+            panel.adjustSize()
+            corner = self.mapToGlobal(self.rect().bottomRight())
+            panel.move(corner.x() - panel.width() - 12, corner.y() - panel.height() - 70)
+            panel.show()
 
     def set_gains(self, gains):
         self.gains = gains
