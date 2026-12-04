@@ -18,9 +18,9 @@ Reproductor de música local para Linux, hecho con Python, PySide6 y mpv.
 - Cola: clic derecho sobre una canción, "Añadir a la cola"
 - Carátula incrustada o `cover.jpg`
 - Visualizador que sigue el audio
+- Ecualizador de graves, medios y agudos
 
 ## Pendiente
 
-- Ecualizador
 - Color según la carátula y ajustes
 - MPRIS

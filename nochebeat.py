@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QHeaderVi
                                QLabel, QMenu, QPushButton, QSlider, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from equalizer import Equalizer, mpv_filter
 from visualizer import Visualizer
 
 ACCENT = "#ff4fd8"
@@ -27,6 +28,8 @@ ICONS = {
     "next": '<path d="M5 5l10 7-10 7zM19 5v14"/>',
     "play": '<path d="M7 4l13 8-13 8z"/>',
     "pause": '<path d="M8 5v14M16 5v14"/>',
+    "eq": ('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/>'
+           '<circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'),
     "folder": '<path d="M3 6h6l2 3h10v10H3z"/>',
     "off": LOOP + '<path d="M4 3l16 18"/>',
     "list": LOOP,
@@ -117,6 +120,13 @@ class Window(QWidget):
         saved = self.settings.value("mode", "list")
         self.mode = saved if saved in MODES else "list"
         self.build()
+        try:
+            self.gains = [int(self.settings.value(f"eq{i}", 0)) for i in range(3)]
+        except (TypeError, ValueError):
+            self.gains = [0, 0, 0]
+        self.equalizer = Equalizer(self.gains, self)
+        self.equalizer.changed.connect(self.set_gains)
+        self.player.af = mpv_filter(self.gains)
         folder = self.settings.value("folder", "") or QStandardPaths.writableLocation(
             QStandardPaths.MusicLocation)
         if folder and Path(folder).is_dir():
@@ -212,6 +222,7 @@ class Window(QWidget):
         bar.addWidget(self.progress, 1)
         bar.addWidget(self.time)
         bar.addWidget(self.repeat_button)
+        bar.addWidget(self.button("eq", "Ecualizador", lambda: self.equalizer.show()))
         bar.addWidget(volume)
 
         layout = QVBoxLayout(self)
@@ -350,6 +361,12 @@ class Window(QWidget):
     def set_volume(self, value):
         self.player.volume = value
         self.settings.setValue("volume", value)
+
+    def set_gains(self, gains):
+        self.gains = gains
+        self.player.af = mpv_filter(gains)
+        for i, gain in enumerate(gains):
+            self.settings.setValue(f"eq{i}", gain)
 
     def seek(self):
         if self.current and self.player.duration:
