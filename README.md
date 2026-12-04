@@ -4,7 +4,7 @@ Reproductor de música local para Linux, hecho con Python, PySide6 y mpv.
 
 ## Instalar (Arch / CachyOS)
 
-    sudo pacman -S --needed pyside6 qt6-svg mpv python-mpv python-mutagen
+    sudo pacman -S --needed pyside6 qt6-svg mpv python-mpv python-mutagen python-numpy ffmpeg
 
 ## Ejecutar
 
@@ -17,9 +17,10 @@ Reproductor de música local para Linux, hecho con Python, PySide6 y mpv.
 - Repetir: no, lista, cola o canción
 - Cola: clic derecho sobre una canción, "Añadir a la cola"
 - Carátula incrustada o `cover.jpg`
+- Visualizador que sigue el audio
 
 ## Pendiente
 
-- Visualizador y ecualizador
+- Ecualizador
 - Color según la carátula y ajustes
 - MPRIS

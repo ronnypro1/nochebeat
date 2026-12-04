@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QHeaderVi
                                QLabel, QMenu, QPushButton, QSlider, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from visualizer import Visualizer
+
 ACCENT = "#ff4fd8"
 FORMATS = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".wav"}
 MODES = ["off", "list", "queue", "one"]
@@ -122,6 +124,9 @@ class Window(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         self.timer.start(200)
+        self.frames = QTimer(self)
+        self.frames.timeout.connect(self.animate)
+        self.frames.start(33)
 
     def button(self, name, tip, action):
         button = QPushButton()
@@ -175,8 +180,13 @@ class Window(QWidget):
             side.addWidget(label)
         side.addStretch()
 
+        self.visualizer = Visualizer(ACCENT)
+        center = QVBoxLayout()
+        center.addWidget(self.visualizer)
+        center.addWidget(tabs, 1)
+
         top = QHBoxLayout()
-        top.addWidget(tabs, 1)
+        top.addLayout(center, 1)
         top.addLayout(side)
 
         self.play_button = self.button("play", "Reproducir o pausar", self.toggle)
@@ -227,6 +237,9 @@ class Window(QWidget):
                 self.position = paths.index(self.current["path"])
         self.list_view.clear()
         self.list_view.addTopLevelItems([self.row(s) for s in self.songs])
+        if not self.current:
+            self.artist.setText("Doble clic en una canción" if self.songs
+                                else "Abre una carpeta para empezar")
         self.settings.setValue("folder", folder)
 
     def menu(self, point):
@@ -249,6 +262,7 @@ class Window(QWidget):
         self.current, self.armed = song, False
         self.player.play(song["path"])
         self.player.pause = False
+        self.visualizer.load(song["path"])
         self.title.setText(song["title"])
         self.artist.setText(song["artist"] or "Artista desconocido")
         self.play_button.setIcon(icon("pause", "#17121f"))
@@ -341,6 +355,10 @@ class Window(QWidget):
         if self.current and self.player.duration:
             self.player.seek(self.progress.value() / 1000 * self.player.duration, "absolute")
 
+    def animate(self):
+        playing = self.current and not self.player.pause and not self.player.eof_reached
+        self.visualizer.advance(self.player.time_pos if playing else None)
+
     def tick(self):
         if not self.current:
             return
@@ -358,6 +376,8 @@ class Window(QWidget):
 
     def closeEvent(self, event):
         self.timer.stop()
+        self.frames.stop()
+        self.visualizer.stop()
         self.player.terminate()
         super().closeEvent(event)
 
