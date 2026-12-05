@@ -1,12 +1,18 @@
 """Página de ajustes y sus valores guardados."""
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QGridLayout, QLabel, QPushButton,
                                QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT
 
-SWATCHES = {"Magenta": ACCENT, "Violeta": "#b06bff", "Cian": "#4cc9e8", "Verde": "#7ee2ac", "Ámbar": "#ffc86b"}
+SWATCHES = {
+    "Magenta": ACCENT, "Rosa": "#ff3d8b", "Rojo": "#ff4d5e", "Naranja": "#ff8a3d",
+    "Ámbar": "#ffc86b", "Amarillo": "#ffe94d", "Lima": "#b8ff3d",
+    "Verde": "#7ee2ac", "Turquesa": "#2ef2d0", "Cian": "#4cc9e8", "Azul": "#5b8cff",
+    "Índigo": "#8174ff", "Violeta": "#b06bff", "Hielo": "#dbe9ff",
+}
+COLUMNS = 7  # círculos por fila
 SWITCHES = {
     "cover_color": ("Color según la carátula", True),
     "background": ("Fondo con la carátula", True),
@@ -36,21 +42,44 @@ class Preferences(QWidget):
             self.boxes[key] = box
         layout.addWidget(QLabel("Color fijo"))
         grid = QGridLayout()
-        choices = [(name, lambda c=color: self.pick(c)) for name, color in SWATCHES.items()]
-        for i, (name, action) in enumerate(choices + [("Otro…", self.custom)]):
-            grid.addWidget(self.swatch(name, action), i // 3, i % 3)
+        grid.setSpacing(8)
+        self.dots = {}
+        for i, (name, color) in enumerate(SWATCHES.items()):
+            self.dots[name] = self.dot(name, color)
+            grid.addWidget(self.dots[name], i // COLUMNS, i % COLUMNS)
+        grid.setColumnStretch(COLUMNS, 1)  # los círculos quedan juntos
         layout.addLayout(grid)
-        hint = QLabel("Atajos: Espacio pausa, ← → cambian de canción, Ctrl+F busca.")
+        other = QPushButton("Otro color…")
+        other.setAutoDefault(False)
+        other.clicked.connect(lambda _=False: self.custom())
+        layout.addWidget(other, 0, Qt.AlignLeft)
+        self.mark_color()
+        hint = QLabel("Atajos: Espacio pausa, ← → cambian de canción, Ctrl+F busca, "
+                      "Ctrl+D marca favorita.")
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         layout.addWidget(hint)
         layout.addStretch()
 
-    def swatch(self, text, action):
-        button = QPushButton(text)
-        button.setAutoDefault(False)
-        button.clicked.connect(lambda _=False: action())
+    def dot(self, name, color):
+        button = QPushButton()
+        button.setFixedSize(32, 32)
+        button.setCursor(Qt.PointingHandCursor)
+        button.setToolTip(name)
+        button.setAccessibleName(f"Color {name}")
+        button.clicked.connect(lambda _=False, c=color: self.pick(c))
         return button
+
+    def mark_color(self):
+        """El color fijo elegido se ve con un borde blanco."""
+        chosen = self.color().lower()
+        for name, button in self.dots.items():
+            color = SWATCHES[name]
+            border = "white" if color.lower() == chosen else "transparent"
+            button.setStyleSheet(
+                f"QPushButton {{ background: {color}; border: 3px solid {border};"
+                f" border-radius: 16px; padding: 0; }}"
+                f"QPushButton:hover {{ border-color: white; }}")
 
     def enabled(self, key):
         return self.boxes[key].isChecked()
@@ -66,6 +95,7 @@ class Preferences(QWidget):
     def pick(self, color):
         """Elegir un color fijo desactiva el color según la carátula."""
         self.settings.setValue("color", color)
+        self.mark_color()
         if self.enabled("cover_color"):
             self.boxes["cover_color"].setChecked(False)  # ya emite `changed`
         else:

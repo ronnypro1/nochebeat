@@ -1,7 +1,7 @@
 """Tabla de canciones con miniaturas, usada por la lista y por la cola."""
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPixmap
-from PySide6.QtWidgets import QHeaderView, QMenu, QTreeWidget, QTreeWidgetItem
+from PySide6.QtWidgets import QHeaderView, QTreeWidget, QTreeWidgetItem
 
 from nochebeat.core.library import read_cover
 from nochebeat.core.text import clock
@@ -25,9 +25,9 @@ def thumbnail(path):
 
 class SongList(QTreeWidget):
     chosen = Signal(int)   # doble clic o Enter
-    queued = Signal(int)   # "Añadir a la cola"
+    menu_requested = Signal(int, QPoint)   # clic derecho: fila y lugar
 
-    def __init__(self, can_queue=False):
+    def __init__(self):
         super().__init__()
         self.songs, self.pending, self.filter_text = [], 0, ""
         self.narrow, self.show_artist = False, True
@@ -44,9 +44,8 @@ class SongList(QTreeWidget):
         self.loader.timeout.connect(self.load_thumbnails)
         self.itemActivated.connect(
             lambda item: self.chosen.emit(self.indexOfTopLevelItem(item)))
-        if can_queue:
-            self.setContextMenuPolicy(Qt.CustomContextMenu)
-            self.customContextMenuRequested.connect(self.menu)
+        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.customContextMenuRequested.connect(self.ask_menu)
 
     def set_compact(self, compact):
         side = 24 if compact else 40
@@ -99,10 +98,15 @@ class SongList(QTreeWidget):
     def selected(self):
         return max(self.indexOfTopLevelItem(self.currentItem()), 0)
 
-    def menu(self, point):
+    def mark(self, path):
+        """Selecciona la canción que suena, si está en esta tabla."""
+        for i, song in enumerate(self.songs):
+            if song["path"] == path:
+                self.select(i)
+                return
+
+    def ask_menu(self, point):
         item = self.itemAt(point)
         if item:
-            menu = QMenu(self)
-            add = menu.addAction("Añadir a la cola")
-            if menu.exec(self.viewport().mapToGlobal(point)) == add:
-                self.queued.emit(self.indexOfTopLevelItem(item))
+            self.menu_requested.emit(self.indexOfTopLevelItem(item),
+                                     self.viewport().mapToGlobal(point))
