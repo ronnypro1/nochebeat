@@ -1,8 +1,10 @@
 """Ventana principal: une la lógica, la interfaz y las integraciones."""
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QStandardPaths, QTimer
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit, QStackedWidget,
+                               QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT, APP_ID
 from nochebeat.core.audio_filter import mpv_filter
@@ -10,12 +12,14 @@ from nochebeat.core.library import read_cover, scan_folder
 from nochebeat.core.player import AudioPlayer
 from nochebeat.core.playlist import MODES, Playlist
 from nochebeat.integrations import create_mpris
+from nochebeat.ui import background
 from nochebeat.ui.colors import accent_from
 from nochebeat.ui.controls import Controls
 from nochebeat.ui.equalizer import Equalizer
 from nochebeat.ui.icons import icon_button
 from nochebeat.ui.now_playing import NowPlaying
 from nochebeat.ui.preferences import Preferences
+from nochebeat.ui.sidebar import Sidebar
 from nochebeat.ui.song_list import SongList
 from nochebeat.ui.theme import style
 from nochebeat.ui.visualizer import Visualizer
@@ -25,14 +29,18 @@ class Window(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("NocheBeat")
-        self.resize(1000, 620)
+        self.resize(1100, 700)
+        self.setMinimumSize(600, 600)  # permite media pantalla
         self.settings = QSettings(APP_ID, APP_ID)
         self.player = AudioPlayer()
-        self.playlist = Playlist(self.settings.value("mode", "list"))
+        self.playlist = Playlist(self.settings.value("mode", "list"),
+                                 self.settings.value("shuffle", False, type=bool))
         self.current = None  # canción que suena
         self.accent = ACCENT
+        self.backdrop = None  # carátula desenfocada
         self.mpris = None
         self.build()
+        self.shortcuts()
         self.restore()
         cache = QStandardPaths.writableLocation(QStandardPaths.CacheLocation)
         self.mpris = create_mpris(self, Path(cache) / APP_ID)
@@ -57,11 +65,39 @@ class Window(QWidget):
         self.list_view.queued.connect(self.enqueue)
         self.queue_view.chosen.connect(self.play_queued)
 
-        tabs = QTabWidget()
-        tabs.addTab(self.list_view, "Canciones")
-        tabs.addTab(self.queue_view, "Cola")
-        tabs.setCornerWidget(icon_button("folder", "Abrir carpeta", self.choose_folder))
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Buscar canción o artista  (Ctrl+F)")
+        self.search.setAccessibleName("Buscar")
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self.list_view.filter)
+        self.search.returnPressed.connect(self.play_first_found)
 
+        search_bar = QHBoxLayout()
+        search_bar.addWidget(self.search, 1)
+        search_bar.addWidget(icon_button("folder", "Abrir carpeta", self.choose_folder, size=40))
+        songs_page = self.page(search_bar, self.list_view)
+        queue_title = QLabel("Cola de reproducción")
+        queue_title.setObjectName("heading")
+        hint = QLabel("Clic derecho en una canción para añadirla.")
+        hint.setObjectName("muted")
+        hint.setWordWrap(True)
+        queue_page = self.page(queue_title, hint, self.queue_view)
+
+        self.preferences = Preferences(self.settings)
+        try:
+            self.gains = [int(self.settings.value(f"eq{i}", 0)) for i in range(3)]
+        except (TypeError, ValueError):
+            self.gains = [0, 0, 0]
+        self.equalizer = Equalizer(self.gains)
+
+        self.pages = {"songs": songs_page, "queue": queue_page,
+                      "equalizer": self.equalizer, "settings": self.preferences}
+        self.stack = QStackedWidget()
+        for widget in self.pages.values():
+            self.stack.addWidget(widget)
+
+        self.sidebar = Sidebar()
+        self.sidebar.chosen.connect(self.show_page)
         self.visualizer = Visualizer(ACCENT)
         self.now_playing = NowPlaying()
 
@@ -70,35 +106,73 @@ class Window(QWidget):
         self.controls.toggle.connect(self.toggle)
         self.controls.next.connect(self.next)
         self.controls.repeat.connect(self.cycle_mode)
-        self.controls.equalizer.connect(lambda: self.toggle_panel(self.equalizer))
-        self.controls.settings.connect(lambda: self.toggle_panel(self.preferences))
+        self.controls.shuffle.connect(lambda: self.set_shuffle(not self.playlist.shuffle))
         self.controls.seek.connect(self.seek)
         self.controls.volume_changed.connect(self.set_volume)
+        self.visualizer.decoded.connect(self.controls.waveform.set_samples)
 
         center = QVBoxLayout()
+        center.setContentsMargins(6, 0, 0, 0)
         center.addWidget(self.visualizer)
-        center.addWidget(tabs, 1)
+        center.addWidget(self.stack, 1)
         top = QHBoxLayout()
+        top.setContentsMargins(10, 10, 0, 10)
+        top.addWidget(self.sidebar)
         top.addLayout(center, 1)
         top.addWidget(self.now_playing)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
         layout.addLayout(top, 1)
         layout.addWidget(self.controls)
 
+    def page(self, *parts):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        for part in parts:
+            if isinstance(part, QHBoxLayout):
+                layout.addLayout(part)
+            else:
+                layout.addWidget(part)
+        return page
+
+    def shortcuts(self):
+        # El buscador conserva Espacio y las flechas mientras se escribe en él.
+        for keys, action in (("Space", self.toggle), ("Left", self.previous),
+                             ("Right", self.next), ("Ctrl+F", self.focus_search),
+                             ("Escape", self.clear_search)):
+            QShortcut(QKeySequence(keys), self, activated=action)
+
     def restore(self):
         """Aplica lo que el usuario dejó guardado."""
-        try:
-            self.gains = [int(self.settings.value(f"eq{i}", 0)) for i in range(3)]
-        except (TypeError, ValueError):
-            self.gains = [0, 0, 0]
-        self.equalizer = Equalizer(self.gains, self)
         self.equalizer.changed.connect(self.set_gains)
         self.player.af = mpv_filter(self.gains)
-        self.preferences = Preferences(self.settings, self)
         self.preferences.changed.connect(self.apply_preferences)
         self.volume.setValue(int(self.settings.value("volume", 70)))
         self.set_volume(self.volume.value())
         self.apply_preferences()
+
+    # Secciones y búsqueda
+
+    def show_page(self, name):
+        self.stack.setCurrentWidget(self.pages[name])
+        self.sidebar.select(name)
+
+    def focus_search(self):
+        self.show_page("songs")
+        self.search.setFocus()
+        self.search.selectAll()
+
+    def clear_search(self):
+        self.search.clear()
+        self.list_view.setFocus()
+
+    def play_first_found(self):
+        found = self.list_view.visible_indexes()
+        if found:
+            self.play_at(found[0])
+            self.list_view.setFocus()
 
     # Biblioteca y cola
 
@@ -192,6 +266,11 @@ class Window(QWidget):
         self.player.volume = value
         self.settings.setValue("volume", value)
 
+    def set_shuffle(self, on):
+        self.playlist.set_shuffle(on)
+        self.settings.setValue("shuffle", on)
+        self.controls.show_shuffle(on, self.accent)
+
     def cycle_mode(self):
         self.set_mode(MODES[(MODES.index(self.mode) + 1) % len(MODES)])
 
@@ -206,9 +285,17 @@ class Window(QWidget):
         wanted = self.preferences.enabled
         self.visualizer.setVisible(wanted("visualizer"))
         for tree in (self.list_view, self.queue_view):
-            tree.setColumnHidden(1, not wanted("artist"))
             tree.setColumnHidden(2, not wanted("time"))
+            tree.set_compact(wanted("compact"))
+        self.arrange_lists()
         self.update_accent()
+
+    def arrange_lists(self):
+        compact = self.preferences.enabled("compact")
+        for tree in (self.list_view, self.queue_view):
+            # La lista compacta usa una sola línea por canción.
+            tree.set_layout(self.width() < 950 and not compact,
+                            self.preferences.enabled("artist"))
 
     def update_accent(self):
         fixed = self.preferences.color()
@@ -220,20 +307,13 @@ class Window(QWidget):
     def set_accent(self, color):
         self.accent = color
         self.setStyleSheet(style(color, self.preferences.enabled("compact")))
-        self.visualizer.set_color(color)
+        self.backdrop = (background.blurred(self.now_playing.artwork)
+                         if self.preferences.enabled("background") else None)
+        for part in (self.visualizer, self.controls, self.now_playing, self.sidebar):
+            part.set_color(color)
         self.controls.show_mode(self.mode, color)
-
-    def toggle_panel(self, panel):
-        """El mismo icono abre y cierra; solo hay un panel abierto a la vez."""
-        opening = not panel.isVisible()
-        self.equalizer.close()
-        self.preferences.close()
-        if opening:
-            # Encima de los controles, pegado al borde derecho.
-            panel.adjustSize()
-            corner = self.mapToGlobal(self.rect().bottomRight())
-            panel.move(corner.x() - panel.width() - 12, corner.y() - panel.height() - 70)
-            panel.show()
+        self.controls.show_shuffle(self.playlist.shuffle, color)
+        self.update()
 
     def set_gains(self, gains):
         self.gains = gains
@@ -243,12 +323,18 @@ class Window(QWidget):
 
     # Eventos
 
+    def paintEvent(self, event):
+        background.paint(self, self.backdrop, self.accent)
+
     def resizeEvent(self, event):
-        """En ventanas angostas la carátula cede espacio a la lista."""
+        """En ventanas angostas el menú y la carátula ceden espacio a la lista."""
         super().resizeEvent(event)
-        side = 260 if self.width() >= 850 else 160
-        if side != self.now_playing.width():
+        narrow = self.width() < 950
+        self.sidebar.set_narrow(narrow)
+        side = 150 if narrow else 250
+        if side != self.now_playing.cover.width():
             self.now_playing.set_side(side)
+        self.arrange_lists()
 
     def animate(self):
         playing = self.current and not self.player.pause and not self.player.eof_reached

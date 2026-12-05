@@ -19,3 +19,14 @@ def levels(samples, at):
                       for a, b in zip(edges[:-1], edges[1:])])
     decibels = 20 * np.log10(peaks + 1e-6)
     return np.clip((decibels + 55) / 50, 0, 1)
+
+
+def peaks(samples, count):
+    """Volumen (0 a 1) de `count` tramos de la canción, para la forma de onda."""
+    if len(samples) < count or count < 1:
+        return np.zeros(max(count, 0))
+    size = len(samples) // count
+    blocks = samples[:size * count].reshape(count, size)
+    loudness = np.sqrt((blocks ** 2).mean(axis=1))
+    top = loudness.max()
+    return loudness / top if top > 0 else loudness

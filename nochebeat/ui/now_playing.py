@@ -4,6 +4,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from nochebeat.core.text import wrappable
+from nochebeat.ui.theme import glow
 
 
 class NowPlaying(QWidget):
@@ -13,10 +14,11 @@ class NowPlaying(QWidget):
         self.cover = QLabel("Sin carátula")
         self.cover.setAlignment(Qt.AlignCenter)
         self.title = QLabel("NocheBeat")
-        self.title.setStyleSheet("font-size: 18px; font-weight: bold;")
+        self.title.setObjectName("song")
         self.artist = QLabel("Abre una carpeta para empezar")
+        self.artist.setObjectName("muted")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(16, 16, 16, 0)
         layout.addWidget(self.cover)
         for label in (self.title, self.artist):
             label.setAlignment(Qt.AlignCenter)
@@ -28,9 +30,12 @@ class NowPlaying(QWidget):
 
     def set_side(self, side):
         """Tamaño de la carátula; el panel usa ese mismo ancho."""
-        self.setFixedWidth(side)
+        self.setFixedWidth(side + 32)  # margen para el resplandor
         self.cover.setFixedSize(side, side)
         self.show_cover()
+
+    def set_color(self, color):
+        glow(self.cover, color, 40)
 
     def show_song(self, song, cover_data):
         self.title.setText(wrappable(song["title"]))

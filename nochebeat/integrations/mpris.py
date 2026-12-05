@@ -33,6 +33,7 @@ XML = f"""
   <property name="PlaybackStatus" type="s" access="read"/>
   <property name="LoopStatus" type="s" access="readwrite"/>
   <property name="Rate" type="d" access="read"/>
+  <property name="Shuffle" type="b" access="readwrite"/>
   <property name="Metadata" type="a{{sv}}" access="read"/>
   <property name="Volume" type="d" access="readwrite"/>
   <property name="Position" type="x" access="read"/>
@@ -147,6 +148,8 @@ class Mpris:
             return GLib.Variant("a{sv}", self.metadata())
         if name == "LoopStatus":
             return GLib.Variant("s", LOOP[w.mode])
+        if name == "Shuffle":
+            return GLib.Variant("b", w.playlist.shuffle)
         if name == "Volume":
             return GLib.Variant("d", w.volume.value() / 100)
         if name == "Position":
@@ -168,6 +171,8 @@ class Mpris:
         w = self.window
         if name == "Volume":
             w.volume.setValue(round(max(0, min(value.unpack(), 1)) * 100))
+        elif name == "Shuffle":
+            w.set_shuffle(bool(value.unpack()))
         elif name == "LoopStatus":
             modes = {"None": "off", "Track": "one", "Playlist": "list"}
             if value.unpack() in modes:
@@ -178,7 +183,7 @@ class Mpris:
     def update(self):
         """Avisa a la barra solo de lo que haya cambiado."""
         changed = {}
-        for name in ("PlaybackStatus", "Metadata", "LoopStatus", "Volume"):
+        for name in ("PlaybackStatus", "Metadata", "LoopStatus", "Shuffle", "Volume"):
             value = self.value(name)
             if self.last.get(name) != value.print_(True):
                 self.last[name] = value.print_(True)

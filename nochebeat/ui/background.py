@@ -1,0 +1,34 @@
+"""Fondo de la ventana: la carátula desenfocada y oscurecida."""
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor, QPainter, QRadialGradient
+
+from nochebeat.ui.theme import BASE
+
+
+def blurred(artwork):
+    """Reducir mucho y volver a ampliar produce un desenfoque barato."""
+    if artwork.isNull():
+        return None
+    smooth = Qt.SmoothTransformation
+    tiny = artwork.scaled(14, 14, Qt.IgnoreAspectRatio, smooth)
+    return tiny.scaled(96, 96, Qt.IgnoreAspectRatio, smooth)
+
+
+def paint(widget, picture, accent):
+    painter = QPainter(widget)
+    painter.setRenderHint(QPainter.SmoothPixmapTransform)
+    area = widget.rect()
+    painter.fillRect(area, QColor(BASE))
+    if picture is not None:
+        painter.setOpacity(0.35)
+        painter.drawPixmap(area, picture)
+        painter.setOpacity(1)
+    for x, y, color in ((0.82, 0.15, accent), (0.12, 0.92, "#5b2bd6")):
+        light = QRadialGradient(QPointF(area.width() * x, area.height() * y),
+                                area.width() * 0.5)
+        tone = QColor(color)
+        tone.setAlpha(75)
+        light.setColorAt(0, tone)
+        tone.setAlpha(0)
+        light.setColorAt(1, tone)
+        painter.fillRect(area, light)

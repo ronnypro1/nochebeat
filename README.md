@@ -17,6 +17,8 @@ Para añadirlo al menú de aplicaciones:
 ## Funciones
 
 - Abrir una carpeta de música (incluye subcarpetas)
+- Diseño neón con la carátula de fondo y progreso en forma de onda
+- Buscador, modo aleatorio y atajos: Espacio, ← →, Ctrl+F
 - Reproducir, pausar, anterior, siguiente, progreso y volumen
 - Repetir: no, lista, cola o canción
 - Cola: clic derecho sobre una canción, "Añadir a la cola"
