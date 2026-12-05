@@ -1,0 +1,65 @@
+"""Motor de audio basado en mpv."""
+import mpv
+
+
+class AudioPlayer:
+    def __init__(self):
+        self._mpv = mpv.MPV(video=False, ytdl=False, keep_open=True)
+        self._armed = False  # evita avisar dos veces del mismo final
+
+    def play(self, path):
+        self._armed = False
+        self._mpv.play(path)
+        self._mpv.pause = False
+
+    def seek(self, seconds, reference="absolute"):
+        self._mpv.seek(seconds, reference)
+
+    def just_finished(self):
+        """True una sola vez cuando la canción actual llega al final."""
+        ended = self._mpv.eof_reached
+        if ended is False:
+            self._armed = True
+        elif ended and self._armed:
+            self._armed = False
+            return True
+        return False
+
+    def close(self):
+        self._mpv.terminate()
+
+    @property
+    def pause(self):
+        return self._mpv.pause
+
+    @pause.setter
+    def pause(self, value):
+        self._mpv.pause = value
+
+    @property
+    def volume(self):
+        return self._mpv.volume
+
+    @volume.setter
+    def volume(self, value):
+        self._mpv.volume = value
+
+    @property
+    def af(self):
+        return self._mpv.af
+
+    @af.setter
+    def af(self, value):
+        self._mpv.af = value
+
+    @property
+    def time_pos(self):
+        return self._mpv.time_pos
+
+    @property
+    def duration(self):
+        return self._mpv.duration
+
+    @property
+    def eof_reached(self):
+        return self._mpv.eof_reached

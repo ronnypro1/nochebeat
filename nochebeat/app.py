@@ -1,0 +1,22 @@
+"""Arranque de la aplicación."""
+import locale
+import sys
+
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QApplication
+
+from nochebeat.config import ACCENT, APP_ID, ICON_FILE
+from nochebeat.ui.theme import style
+from nochebeat.ui.window import Window
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP_ID)
+    app.setDesktopFileName(APP_ID)  # une la ventana con su acceso directo
+    app.setWindowIcon(QIcon(str(ICON_FILE)))
+    app.setStyleSheet(style(ACCENT))
+    locale.setlocale(locale.LC_NUMERIC, "C")  # mpv lo exige después de iniciar Qt
+    window = Window()
+    window.show()
+    sys.exit(app.exec())

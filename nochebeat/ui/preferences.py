@@ -4,7 +4,9 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QDialog, QHBoxLayout, QLabel,
                                QPushButton, QVBoxLayout)
 
-SWATCHES = {"Magenta": "#ff4fd8", "Cian": "#4cc9e8", "Verde": "#7ee2ac", "Ámbar": "#ffc86b"}
+from nochebeat.config import ACCENT
+
+SWATCHES = {"Magenta": ACCENT, "Cian": "#4cc9e8", "Verde": "#7ee2ac", "Ámbar": "#ffc86b"}
 SWITCHES = {
     "cover_color": ("Color según la carátula", True),
     "visualizer": ("Mostrar visualizador", True),
@@ -50,8 +52,8 @@ class Preferences(QDialog):
         return self.boxes[key].isChecked()
 
     def color(self):
-        saved = str(self.settings.value("color", SWATCHES["Magenta"]))
-        return saved if QColor(saved).isValid() else SWATCHES["Magenta"]
+        saved = str(self.settings.value("color", ACCENT))
+        return saved if QColor(saved).isValid() else ACCENT
 
     def save(self, key, value):
         self.settings.setValue(key, value)

@@ -9,3 +9,6 @@ __pycache__/
 *.wav
 cover.*
 folder.jpg
+build/
+dist/
+*.egg-info/
