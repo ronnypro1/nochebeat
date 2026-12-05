@@ -1,72 +1,90 @@
-"""Barra de progreso, botones de reproducción y volumen."""
+"""Pie de la ventana: forma de onda, botones de reproducción y volumen."""
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QSlider, QVBoxLayout
 
 from nochebeat.core.text import clock
 from nochebeat.ui.icons import icon, icon_button
-from nochebeat.ui.theme import MUTED, ON_ACCENT
+from nochebeat.ui.theme import MUTED, ON_ACCENT, glow
+from nochebeat.ui.waveform import Waveform
 
 MODE_NAMES = {"off": "No repetir", "list": "Repetir lista",
               "queue": "Repetir cola", "one": "Repetir canción"}
 
 
-class Controls(QWidget):
+class Controls(QFrame):
     previous = Signal()
     toggle = Signal()
     next = Signal()
     repeat = Signal()
-    equalizer = Signal()
-    settings = Signal()
-    seek = Signal(float)         # fracción de 0 a 1
+    shuffle = Signal()
+    seek = Signal(float)
     volume_changed = Signal(int)
 
     def __init__(self):
         super().__init__()
-        self.play_button = icon_button("play", "Reproducir o pausar", self.toggle.emit)
-        self.play_button.setObjectName("play")
+        self.setObjectName("footer")
+        self.shuffle_button = icon_button("shuffle", "", self.shuffle.emit, kind="flat")
+        self.repeat_button = icon_button("list", "", self.repeat.emit, kind="flat")
+        self.play_button = icon_button("play", "Reproducir o pausar (Espacio)",
+                                       self.toggle.emit, size=68, kind="play", icon_size=32)
         self.set_playing(False)
-        self.repeat_button = icon_button("list", "", self.repeat.emit)
 
-        self.progress = QSlider(Qt.Horizontal)
-        self.progress.setRange(0, 1000)
-        self.progress.sliderReleased.connect(
-            lambda: self.seek.emit(self.progress.value() / 1000))
-        self.time = QLabel("00:00")
+        self.waveform = Waveform()
+        self.waveform.seek.connect(self.seek.emit)
+        self.elapsed, self.total = QLabel("00:00"), QLabel("00:00")
 
         self.volume = QSlider(Qt.Horizontal)
         self.volume.setRange(0, 100)
-        self.volume.setFixedWidth(100)
+        self.volume.setMaximumWidth(110)
         self.volume.setToolTip("Volumen")
+        self.volume.setAccessibleName("Volumen")
         self.volume.valueChanged.connect(self.volume_changed.emit)
 
         seek_bar = QHBoxLayout()
-        seek_bar.addWidget(self.progress, 1)
-        seek_bar.addWidget(self.time)
+        seek_bar.addWidget(self.elapsed)
+        seek_bar.addWidget(self.waveform, 1)
+        seek_bar.addWidget(self.total)
 
-        bar = QHBoxLayout()
-        bar.addWidget(icon_button("prev", "Anterior", self.previous.emit))
-        bar.addWidget(self.play_button)
-        bar.addWidget(icon_button("next", "Siguiente", self.next.emit))
-        bar.addStretch()
-        bar.addWidget(self.repeat_button)
-        bar.addWidget(icon_button("eq", "Ecualizador", self.equalizer.emit))
-        bar.addWidget(icon_button("settings", "Ajustes", self.settings.emit))
-        bar.addWidget(self.volume)
+        buttons = QHBoxLayout()
+        buttons.setSpacing(14)
+        buttons.addWidget(self.shuffle_button)
+        buttons.addWidget(icon_button("prev", "Anterior (←)", self.previous.emit, size=52))
+        buttons.addWidget(self.play_button)
+        buttons.addWidget(icon_button("next", "Siguiente (→)", self.next.emit, size=52))
+        buttons.addWidget(self.repeat_button)
+
+        # Tres columnas iguales a los lados: los botones quedan centrados.
+        row = QGridLayout()
+        row.addLayout(buttons, 0, 1, Qt.AlignCenter)
+        row.addWidget(self.volume, 0, 2, Qt.AlignRight)
+        row.setColumnStretch(0, 1)
+        row.setColumnStretch(2, 1)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(20, 10, 20, 12)
         layout.addLayout(seek_bar)
-        layout.addLayout(bar)
+        layout.addLayout(row)
 
     def set_playing(self, playing):
         self.play_button.setIcon(icon("pause" if playing else "play", ON_ACCENT))
+
+    def set_color(self, color):
+        self.waveform.set_color(color)
+        glow(self.play_button, color, 36)
 
     def show_mode(self, mode, accent):
         self.repeat_button.setIcon(icon(mode, MUTED if mode == "off" else accent))
         self.repeat_button.setToolTip(MODE_NAMES[mode])
         self.repeat_button.setAccessibleName(MODE_NAMES[mode])
 
+    def show_shuffle(self, on, accent):
+        text = "Aleatorio activado" if on else "Aleatorio desactivado"
+        self.shuffle_button.setIcon(icon("shuffle", accent if on else MUTED))
+        self.shuffle_button.setToolTip(text)
+        self.shuffle_button.setAccessibleName(text)
+
     def show_progress(self, at, total):
-        self.time.setText(clock(at))
-        if at is not None and total and not self.progress.isSliderDown():
-            self.progress.setValue(int(at / total * 1000))
+        self.elapsed.setText(clock(at))
+        self.total.setText(clock(total))
+        if at is not None and total:
+            self.waveform.set_fraction(at / total)

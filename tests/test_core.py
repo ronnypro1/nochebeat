@@ -53,6 +53,30 @@ class PlaylistTest(unittest.TestCase):
         self.assertEqual(Playlist("???").mode, "list")
 
 
+class ShuffleTest(unittest.TestCase):
+    def setUp(self):
+        self.playlist = Playlist("off", shuffle=True)
+        self.playlist.set_songs(songs("a", "b", "c", "d"))
+
+    def test_every_song_once_then_stop(self):
+        played = [self.playlist.next()["title"] for _ in range(4)]
+        self.assertEqual(sorted(played), ["a", "b", "c", "d"])
+        self.assertIsNone(self.playlist.next())
+
+    def test_repeat_list_starts_a_new_round(self):
+        self.playlist.mode = "list"
+        last = [self.playlist.next() for _ in range(4)][-1]
+        self.assertIsNot(self.playlist.next(), last)
+
+    def test_previous_goes_back(self):
+        first = self.playlist.next()
+        self.playlist.next()
+        self.assertIs(self.playlist.previous(), first)
+
+    def test_empty_list(self):
+        self.assertIsNone(Playlist("list", shuffle=True).next())
+
+
 class FormatTest(unittest.TestCase):
     def test_clock(self):
         self.assertEqual(clock(None), "00:00")

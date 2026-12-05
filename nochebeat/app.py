@@ -15,6 +15,7 @@ def main():
     app.setApplicationName(APP_ID)
     app.setDesktopFileName(APP_ID)  # une la ventana con su acceso directo
     app.setWindowIcon(QIcon(str(ICON_FILE)))
+    app.setStyle("Fusion")  # mismo aspecto en cualquier escritorio
     app.setStyleSheet(style(ACCENT))
     locale.setlocale(locale.LC_NUMERIC, "C")  # mpv lo exige después de iniciar Qt
     window = Window()

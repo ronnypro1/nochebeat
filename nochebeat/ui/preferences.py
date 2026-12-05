@@ -1,14 +1,15 @@
-"""Ventana de ajustes y sus valores guardados."""
-from PySide6.QtCore import Qt, Signal
+"""Página de ajustes y sus valores guardados."""
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QCheckBox, QColorDialog, QDialog, QHBoxLayout, QLabel,
-                               QPushButton, QVBoxLayout)
+from PySide6.QtWidgets import (QCheckBox, QColorDialog, QGridLayout, QLabel, QPushButton,
+                               QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT
 
-SWATCHES = {"Magenta": ACCENT, "Cian": "#4cc9e8", "Verde": "#7ee2ac", "Ámbar": "#ffc86b"}
+SWATCHES = {"Magenta": ACCENT, "Violeta": "#b06bff", "Cian": "#4cc9e8", "Verde": "#7ee2ac", "Ámbar": "#ffc86b"}
 SWITCHES = {
     "cover_color": ("Color según la carátula", True),
+    "background": ("Fondo con la carátula", True),
     "visualizer": ("Mostrar visualizador", True),
     "artist": ("Mostrar columna Artista", True),
     "time": ("Mostrar columna Tiempo", True),
@@ -16,16 +17,16 @@ SWITCHES = {
 }
 
 
-class Preferences(QDialog):
+class Preferences(QWidget):
     changed = Signal()
 
     def __init__(self, settings, parent=None):
         super().__init__(parent)
-        self.setWindowFlags(Qt.Popup)  # se cierra al hacer clic fuera
-        self.setAttribute(Qt.WA_NoMouseReplay)
         self.settings = settings
-        self.setWindowTitle("Ajustes")
         layout = QVBoxLayout(self)
+        heading = QLabel("Ajustes")
+        heading.setObjectName("heading")
+        layout.addWidget(heading)
         self.boxes = {}
         for key, (text, default) in SWITCHES.items():
             box = QCheckBox(text)
@@ -34,13 +35,16 @@ class Preferences(QDialog):
             layout.addWidget(box)
             self.boxes[key] = box
         layout.addWidget(QLabel("Color fijo"))
-        row = QHBoxLayout()
-        for name, color in SWATCHES.items():
-            row.addWidget(self.swatch(name, lambda c=color: self.pick(c)))
-        row.addWidget(self.swatch("Otro…", self.custom))
-        layout.addLayout(row)
-        close = self.swatch("✕ Cerrar", self.close)
-        layout.addWidget(close)
+        grid = QGridLayout()
+        choices = [(name, lambda c=color: self.pick(c)) for name, color in SWATCHES.items()]
+        for i, (name, action) in enumerate(choices + [("Otro…", self.custom)]):
+            grid.addWidget(self.swatch(name, action), i // 3, i % 3)
+        layout.addLayout(grid)
+        hint = QLabel("Atajos: Espacio pausa, ← → cambian de canción, Ctrl+F busca.")
+        hint.setObjectName("muted")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        layout.addStretch()
 
     def swatch(self, text, action):
         button = QPushButton(text)
@@ -68,8 +72,6 @@ class Preferences(QDialog):
             self.changed.emit()
 
     def custom(self):
-        self.close()
-        color = QColorDialog.getColor(QColor(self.color()), self.parentWidget(),
-                                      "Color de acento")
+        color = QColorDialog.getColor(QColor(self.color()), self, "Color de acento")
         if color.isValid():
             self.pick(color.name())
