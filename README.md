@@ -55,3 +55,7 @@ Para añadirlo al menú de aplicaciones:
 ## Pruebas
 
     python -m unittest discover -s tests -t .
+
+## Licencia
+
+[MIT](LICENSE)
