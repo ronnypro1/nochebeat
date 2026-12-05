@@ -3,12 +3,13 @@ from pathlib import Path
 
 from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit, QStackedWidget,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+                               QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT, APP_ID
 from nochebeat.core.audio_filter import mpv_filter
 from nochebeat.core.library import read_cover, scan_folder
+from nochebeat.core.lists import Lists
 from nochebeat.core.player import AudioPlayer
 from nochebeat.core.playlist import MODES, Playlist
 from nochebeat.integrations import create_mpris
@@ -17,6 +18,8 @@ from nochebeat.ui.colors import accent_from
 from nochebeat.ui.controls import Controls
 from nochebeat.ui.equalizer import Equalizer
 from nochebeat.ui.icons import icon_button
+from nochebeat.ui.library_pages import FavoritesPage, PlaylistsPage
+from nochebeat.ui.list_actions import ListActions
 from nochebeat.ui.now_playing import NowPlaying
 from nochebeat.ui.preferences import Preferences
 from nochebeat.ui.sidebar import Sidebar
@@ -25,17 +28,22 @@ from nochebeat.ui.theme import style
 from nochebeat.ui.visualizer import Visualizer
 
 
-class Window(QWidget):
+class Window(ListActions, QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("NocheBeat")
         self.resize(1100, 700)
         self.setMinimumSize(600, 600)  # permite media pantalla
+        self.setFocusPolicy(Qt.ClickFocus)  # un clic en el fondo cierra el campo de nombre
         self.settings = QSettings(APP_ID, APP_ID)
         self.player = AudioPlayer()
         self.playlist = Playlist(self.settings.value("mode", "list"),
                                  self.settings.value("shuffle", False, type=bool))
         self.current = None  # canción que suena
+        self.library = []  # canciones de la carpeta abierta
+        self.source = ("songs",)  # de dónde sale lo que se reproduce
+        data = QStandardPaths.writableLocation(QStandardPaths.GenericDataLocation)
+        self.lists = Lists(Path(data) / APP_ID / "listas.json")
         self.accent = ACCENT
         self.backdrop = None  # carátula desenfocada
         self.mpris = None
@@ -48,6 +56,8 @@ class Window(QWidget):
             QStandardPaths.MusicLocation)
         if folder and Path(folder).is_dir():
             self.load_folder(folder)
+        else:
+            self.refresh_lists()
         self.timer = self.every(200, self.tick)
         self.frames = self.every(33, self.animate)
 
@@ -60,9 +70,17 @@ class Window(QWidget):
     # Construcción
 
     def build(self):
-        self.list_view, self.queue_view = SongList(can_queue=True), SongList()
-        self.list_view.chosen.connect(self.play_at)
-        self.list_view.queued.connect(self.enqueue)
+        self.list_view, self.queue_view = SongList(), SongList()
+        self.favorites_page = FavoritesPage()
+        self.playlists_page = PlaylistsPage(self.lists)
+        self.playlists_page.selected.connect(self.refresh_lists)
+        self.views = (self.list_view, self.favorites_page.view,
+                      self.playlists_page.view, self.queue_view)
+        for view in self.views:
+            view.menu_requested.connect(
+                lambda index, point, v=view: self.show_song_menu(v, index, point))
+            if view is not self.queue_view:
+                view.chosen.connect(lambda index, v=view: self.play_from(v, index))
         self.queue_view.chosen.connect(self.play_queued)
 
         self.search = QLineEdit()
@@ -90,8 +108,9 @@ class Window(QWidget):
             self.gains = [0, 0, 0]
         self.equalizer = Equalizer(self.gains)
 
-        self.pages = {"songs": songs_page, "queue": queue_page,
-                      "equalizer": self.equalizer, "settings": self.preferences}
+        self.pages = {"songs": songs_page, "favorites": self.favorites_page,
+                      "playlists": self.playlists_page, "queue": queue_page,
+                      "equalizer": self.equalizer, "settings": self.scrollable(self.preferences)}
         self.stack = QStackedWidget()
         for widget in self.pages.values():
             self.stack.addWidget(widget)
@@ -100,6 +119,8 @@ class Window(QWidget):
         self.sidebar.chosen.connect(self.show_page)
         self.visualizer = Visualizer(ACCENT)
         self.now_playing = NowPlaying()
+        self.now_playing.favorite.connect(self.toggle_favorite)
+        self.now_playing.add.connect(self.show_add_menu)
 
         self.controls = Controls()
         self.controls.previous.connect(self.previous)
@@ -137,11 +158,21 @@ class Window(QWidget):
                 layout.addWidget(part)
         return page
 
+    def scrollable(self, content):
+        """Si la ventana es baja, la página se desplaza en vez de encimarse."""
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        area.setWidget(content)
+        content.setAutoFillBackground(False)  # deja ver el fondo
+        return area
+
     def shortcuts(self):
         # El buscador conserva Espacio y las flechas mientras se escribe en él.
         for keys, action in (("Space", self.toggle), ("Left", self.previous),
                              ("Right", self.next), ("Ctrl+F", self.focus_search),
-                             ("Escape", self.clear_search)):
+                             ("Escape", self.escape), ("Ctrl+D", self.toggle_favorite)):
             QShortcut(QKeySequence(keys), self, activated=action)
 
     def restore(self):
@@ -156,6 +187,7 @@ class Window(QWidget):
     # Secciones y búsqueda
 
     def show_page(self, name):
+        self.playlists_page.cancel_name()
         self.stack.setCurrentWidget(self.pages[name])
         self.sidebar.select(name)
 
@@ -164,14 +196,16 @@ class Window(QWidget):
         self.search.setFocus()
         self.search.selectAll()
 
-    def clear_search(self):
+    def escape(self):
+        if self.playlists_page.cancel_name():
+            return
         self.search.clear()
         self.list_view.setFocus()
 
     def play_first_found(self):
         found = self.list_view.visible_indexes()
         if found:
-            self.play_at(found[0])
+            self.play_from(self.list_view, found[0])
             self.list_view.setFocus()
 
     # Biblioteca y cola
@@ -190,17 +224,22 @@ class Window(QWidget):
             self.load_folder(folder)
 
     def load_folder(self, folder):
-        self.playlist.set_songs(scan_folder(folder), self.current)
-        self.list_view.show_songs(self.playlist.songs)
+        self.library = scan_folder(folder)
+        self.list_view.show_songs(self.library)
+        self.list_view.filter(self.search.text())
+        self.source = ("songs",)
+        self.playlist.set_songs(list(self.library), self.current)
+        self.refresh_lists()
         if not self.current:
             self.now_playing.artist.setText(
-                "Doble clic en una canción" if self.playlist.songs
+                "Doble clic en una canción" if self.library
                 else "Abre una carpeta para empezar")
         self.settings.setValue("folder", folder)
 
-    def enqueue(self, index):
-        self.playlist.enqueue(index)
+    def enqueue(self, song):
+        self.playlist.enqueue_song(song)
         self.queue_view.show_songs(self.playlist.queue)
+        self.arrange_lists()
 
     # Reproducción
 
@@ -210,6 +249,7 @@ class Window(QWidget):
             return
         self.current = song
         self.queue_view.show_songs(self.playlist.queue)
+        self.arrange_lists()
         self.player.play(song["path"])
         self.visualizer.load(song["path"])
         self.controls.set_playing(True)
@@ -218,22 +258,19 @@ class Window(QWidget):
         if self.mpris:
             self.mpris.new_song(song, cover)
         self.update_accent()
+        self.show_favorite()
 
     def play_at(self, index):
-        song = self.playlist.play_at(index)
-        if song:
-            self.list_view.select(index)
-            self.start(song)
+        """Reproduce la canción número `index` de la lista general."""
+        self.play_from(self.list_view, index)
 
     def play_queued(self, index):
         self.start(self.playlist.play_queued(index))
 
     def follow(self, song):
         """Reproduce `song` y la marca en la lista si es la posición actual."""
-        position = self.playlist.position
-        if 0 <= position < len(self.playlist.songs) and self.playlist.songs[position] is song:
-            self.list_view.select(position)
         self.start(song)
+        self.mark_current()
 
     def next(self):
         self.follow(self.playlist.next())
@@ -246,7 +283,11 @@ class Window(QWidget):
             if self.playlist.queue:
                 self.play_queued(0)
             else:
-                self.play_at(self.list_view.selected())
+                page = self.stack.currentWidget()
+                view = getattr(page, "view", self.list_view)
+                if not view.songs:
+                    view = self.list_view
+                self.play_from(view, view.selected())
         elif self.player.eof_reached:
             self.start(self.current)
         else:
@@ -284,7 +325,7 @@ class Window(QWidget):
     def apply_preferences(self):
         wanted = self.preferences.enabled
         self.visualizer.setVisible(wanted("visualizer"))
-        for tree in (self.list_view, self.queue_view):
+        for tree in self.views:
             tree.setColumnHidden(2, not wanted("time"))
             tree.set_compact(wanted("compact"))
         self.arrange_lists()
@@ -292,7 +333,7 @@ class Window(QWidget):
 
     def arrange_lists(self):
         compact = self.preferences.enabled("compact")
-        for tree in (self.list_view, self.queue_view):
+        for tree in self.views:
             # La lista compacta usa una sola línea por canción.
             tree.set_layout(self.width() < 950 and not compact,
                             self.preferences.enabled("artist"))
@@ -313,6 +354,7 @@ class Window(QWidget):
             part.set_color(color)
         self.controls.show_mode(self.mode, color)
         self.controls.show_shuffle(self.playlist.shuffle, color)
+        self.show_favorite()
         self.update()
 
     def set_gains(self, gains):

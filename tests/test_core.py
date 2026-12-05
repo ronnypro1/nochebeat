@@ -1,6 +1,9 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from nochebeat.core.audio_filter import mpv_filter
+from nochebeat.core.lists import Lists
 from nochebeat.core.playlist import Playlist
 from nochebeat.core.text import clock, wrappable
 
@@ -75,6 +78,48 @@ class ShuffleTest(unittest.TestCase):
 
     def test_empty_list(self):
         self.assertIsNone(Playlist("list", shuffle=True).next())
+
+
+class ListsTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file = Path(folder.name) / "datos" / "listas.json"
+        self.lists = Lists(self.file)
+
+    def test_favorites_are_saved(self):
+        self.assertTrue(self.lists.toggle_favorite("a.mp3"))
+        self.assertTrue(Lists(self.file).is_favorite("a.mp3"))
+        self.assertFalse(self.lists.toggle_favorite("a.mp3"))
+        self.assertFalse(Lists(self.file).is_favorite("a.mp3"))
+
+    def test_create_add_rename_delete(self):
+        self.assertTrue(self.lists.create(" Gym "))
+        self.assertFalse(self.lists.create("Gym"))
+        self.assertFalse(self.lists.create("   "))
+        self.assertTrue(self.lists.add("Gym", "a.mp3"))
+        self.assertFalse(self.lists.add("Gym", "a.mp3"))
+        self.lists.create("Noche")
+        self.assertFalse(self.lists.rename("Gym", "Noche"))
+        self.assertTrue(self.lists.rename("Gym", "Pesas"))
+        self.assertEqual(Lists(self.file).names(), ["Pesas", "Noche"])
+        self.assertEqual(Lists(self.file).playlists["Pesas"], ["a.mp3"])
+        self.lists.remove("Pesas", "a.mp3")
+        self.lists.delete("Noche")
+        self.assertEqual(Lists(self.file).playlists, {"Pesas": []})
+
+    def test_damaged_file_is_kept_aside(self):
+        self.file.parent.mkdir(parents=True)
+        self.file.write_text("{roto", encoding="utf-8")
+        self.assertEqual(Lists(self.file).favorites, [])
+        self.assertEqual(self.file.with_suffix(".json.bak").read_text(encoding="utf-8"), "{roto")
+
+    def test_removing_the_playing_song_continues_from_its_place(self):
+        playlist = Playlist("off")
+        playlist.set_songs(songs("a", "b", "c"))
+        current = playlist.play_at(1)
+        playlist.replace_songs(songs("a", "c"), current)
+        self.assertEqual(playlist.next()["title"], "c")
 
 
 class FormatTest(unittest.TestCase):

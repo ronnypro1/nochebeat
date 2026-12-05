@@ -46,6 +46,10 @@ QPushButton#play:hover {{ border: 2px solid white; }}
 QLineEdit {{ background: rgba(255, 255, 255, 20); border: 1px solid transparent;
     border-radius: 18px; padding: 8px 16px; }}
 QLineEdit:focus {{ border-color: {accent}; }}
+QPushButton:disabled {{ color: {MUTED}; background: rgba(255, 255, 255, 8); }}
+QPushButton#flat:disabled {{ background: transparent; }}
+QMenu::item {{ padding: 7px 22px; }}
+QMenu::item:disabled {{ color: rgba(255, 255, 255, 80); }}
 QTreeWidget {{ background: transparent; border: 0; outline: 0; }}
 QTreeWidget::item {{ height: {row_height}px; background: rgba(255, 255, 255, 8); }}
 QTreeWidget::item:hover {{ background: rgba(255, 255, 255, 28); }}

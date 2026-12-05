@@ -1,0 +1,168 @@
+"""Páginas de Favoritos y de Listas de reproducción."""
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QVBoxLayout, QWidget
+
+from nochebeat.ui.icons import icon_button
+from nochebeat.ui.song_list import SongList
+
+
+def label(text, name, wrap=False):
+    widget = QLabel(text)
+    widget.setObjectName(name)
+    widget.setTextFormat(Qt.PlainText)
+    widget.setWordWrap(wrap)
+    return widget
+
+
+class FavoritesPage(QWidget):
+    def __init__(self):
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(label("Favoritos", "heading"))
+        self.hint = label("", "muted", wrap=True)
+        layout.addWidget(self.hint)
+        self.view = SongList()
+        layout.addWidget(self.view, 1)
+
+    def show_songs(self, songs):
+        self.view.show_songs(songs)
+        self.hint.setText("" if songs else "Pulsa el corazón de una canción para guardarla aquí.")
+        self.hint.setVisible(not songs)
+
+
+class NameInput(QLineEdit):
+    """Campo para escribir un nombre. Se cierra al hacer clic fuera."""
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        if event.reason() not in (Qt.ActiveWindowFocusReason, Qt.PopupFocusReason):
+            self.hide()
+
+
+class PlaylistsPage(QWidget):
+    selected = Signal()  # cambió la lista que se muestra
+
+    def __init__(self, lists):
+        super().__init__()
+        self.lists = lists
+        self.current = next(iter(lists.names()), None)
+        self.renaming = False
+        self.waiting = None  # canción para añadir a la lista que se está creando
+
+        self.picker = QPushButton()
+        self.picker.setAccessibleName("Elegir lista")
+        self.picker.setCursor(Qt.PointingHandCursor)
+        self.picker.clicked.connect(lambda _=False: self.choose())
+        self.rename_button = icon_button("pencil", "Cambiar nombre", self.ask_rename, size=40)
+        self.delete_button = icon_button("trash", "Borrar lista", self.ask_delete, size=40)
+        bar = QHBoxLayout()
+        bar.addWidget(self.picker, 1)
+        bar.addWidget(icon_button("plus", "Nueva lista", self.ask_new, size=40))
+        bar.addWidget(self.rename_button)
+        bar.addWidget(self.delete_button)
+
+        self.name = NameInput()
+        self.name.setAccessibleName("Nombre de la lista")
+        self.name.setMaxLength(60)
+        self.name.returnPressed.connect(self.accept_name)
+        self.name.hide()
+        self.hint = label("", "muted", wrap=True)
+        self.view = SongList()
+
+        self.confirm = QTimer(self)  # tiempo para confirmar el borrado
+        self.confirm.setSingleShot(True)
+        self.confirm.timeout.connect(self.show_hint)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(label("Listas de reproducción", "heading"))
+        layout.addLayout(bar)
+        layout.addWidget(self.name)
+        layout.addWidget(self.hint)
+        layout.addWidget(self.view, 1)
+
+    def show_songs(self, songs):
+        self.view.show_songs(songs)
+        exists = self.current is not None
+        title = self.current.replace("&", "&&") if exists else "Sin listas"
+        self.picker.setText(title + "  ▾")
+        self.picker.setEnabled(exists)
+        self.rename_button.setEnabled(exists)
+        self.delete_button.setEnabled(exists)
+        self.show_hint()
+
+    def show_hint(self):
+        self.confirm.stop()
+        if self.current is None:
+            text = "Pulsa + para crear tu primera lista."
+        elif not self.view.songs:
+            text = "Lista vacía. En Canciones, haz clic derecho sobre una y elige «Añadir a lista»."
+        else:
+            text = ""
+        self.hint.setText(text)
+        self.hint.setVisible(bool(text))
+
+    def open(self, name):
+        self.current = name
+        self.selected.emit()
+
+    def choose(self):
+        menu = QMenu(self)
+        for name in self.lists.names():
+            action = menu.addAction(name.replace("&", "&&"))
+            action.triggered.connect(lambda _=False, n=name: self.open(n))
+        menu.exec(self.picker.mapToGlobal(self.picker.rect().bottomLeft()))
+
+    def ask_new(self, song=None):
+        self.waiting = song
+        self.ask_name(False, "")
+
+    def ask_rename(self):
+        self.ask_name(True, self.current)
+
+    def ask_name(self, renaming, text):
+        self.renaming = renaming
+        self.name.setPlaceholderText("Escribe el nombre y pulsa Enter (Esc cancela)")
+        self.name.setText(text)
+        self.name.show()
+        self.name.setFocus()
+        self.name.selectAll()
+
+    def accept_name(self):
+        name = self.name.text().strip()
+        if self.renaming and name == self.current:
+            self.name.hide()
+            return
+        done = (self.lists.rename(self.current, name) if self.renaming
+                else self.lists.create(name))
+        if not done:
+            if name:
+                self.hint.setText("Ya existe una lista con ese nombre.")
+                self.hint.show()
+            return
+        if not self.renaming and self.waiting:
+            self.lists.add(name, self.waiting)
+        self.waiting = None
+        self.name.hide()
+        self.view.setFocus()
+        self.open(name)
+
+    def cancel_name(self):
+        """Cierra el campo del nombre. Devuelve True si estaba abierto."""
+        was_open = not self.name.isHidden()
+        self.waiting = None
+        self.name.hide()
+        return was_open
+
+    def ask_delete(self):
+        """Pide un segundo clic para no borrar por accidente."""
+        if not self.confirm.isActive():
+            self.hint.setText(f"Pulsa otra vez la papelera para borrar «{self.current}». "
+                              "Las canciones no se borran del disco.")
+            self.hint.show()
+            self.confirm.start(4000)
+            return
+        self.confirm.stop()
+        self.lists.delete(self.current)
+        self.open(next(iter(self.lists.names()), None))

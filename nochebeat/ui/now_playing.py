@@ -1,13 +1,17 @@
 """Panel lateral con la carátula, el título y el artista."""
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from nochebeat.core.text import wrappable
+from nochebeat.ui.icons import icon, icon_button
 from nochebeat.ui.theme import glow
 
 
 class NowPlaying(QWidget):
+    favorite = Signal()   # botón del corazón
+    add = Signal()        # botón "añadir a lista"
+
     def __init__(self):
         super().__init__()
         self.artwork = QPixmap()  # carátula original
@@ -25,6 +29,17 @@ class NowPlaying(QWidget):
             label.setWordWrap(True)
             label.setTextFormat(Qt.PlainText)
             layout.addWidget(label)
+        self.heart = icon_button("heart", "Añadir a favoritos (Ctrl+D)",
+                                 self.favorite.emit, size=40, kind="flat")
+        self.add_button = icon_button("plus", "Añadir a una lista", self.add.emit,
+                                      size=40, kind="flat")
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        for button in (self.heart, self.add_button):
+            button.setEnabled(False)
+            buttons.addWidget(button)
+        buttons.addStretch()
+        layout.addLayout(buttons)
         layout.addStretch()
         self.set_side(260)
 
@@ -37,7 +52,15 @@ class NowPlaying(QWidget):
     def set_color(self, color):
         glow(self.cover, color, 40)
 
+    def show_favorite(self, on, accent):
+        text = "Quitar de favoritos (Ctrl+D)" if on else "Añadir a favoritos (Ctrl+D)"
+        self.heart.setIcon(icon("heart_on", accent) if on else icon("heart"))
+        self.heart.setToolTip(text)
+        self.heart.setAccessibleName(text)
+
     def show_song(self, song, cover_data):
+        self.heart.setEnabled(True)
+        self.add_button.setEnabled(True)
         self.title.setText(wrappable(song["title"]))
         self.artist.setText(wrappable(song["artist"] or "Artista desconocido"))
         self.artwork = QPixmap()

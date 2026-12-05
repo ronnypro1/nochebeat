@@ -34,6 +34,16 @@ class Playlist:
     def enqueue(self, index):
         self.queue.append(self.songs[index])
 
+    def enqueue_song(self, song):
+        self.queue.append(song)
+
+    def replace_songs(self, songs, current=None):
+        """Como `set_songs`, pero si quitaron la que suena se sigue desde su lugar."""
+        before = self.position
+        self.set_songs(songs, current)
+        if self.position < 0 and before >= 0:
+            self.position = min(before, len(songs)) - 1
+
     def play_at(self, index):
         if not 0 <= index < len(self.songs):
             return None
