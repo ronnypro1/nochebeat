@@ -8,7 +8,7 @@ Reproductor de música local para Linux, hecho con Python, PySide6 y mpv.
 
 ## Ejecutar
 
-    python nochebeat.py
+    python run.py
 
 Para añadirlo al menú de aplicaciones:
 
@@ -26,3 +26,18 @@ Para añadirlo al menú de aplicaciones:
 - Color de la interfaz según la carátula
 - Ajustes: color fijo, visualizador, columnas y lista compacta
 - MPRIS: control desde la barra del sistema y teclas multimedia
+
+## Estructura
+
+    nochebeat/
+      app.py          arranque
+      config.py       valores comunes
+      core/           lógica sin interfaz: biblioteca, lista, audio
+      ui/             ventana, paneles, tema e iconos
+      integrations/   conexión con el sistema (MPRIS)
+      assets/         icono
+    tests/            pruebas de la lógica
+
+## Pruebas
+
+    python -m unittest discover -s tests -t .

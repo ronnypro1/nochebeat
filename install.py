@@ -31,12 +31,12 @@ def main():
         return
     ENTRY.parent.mkdir(parents=True, exist_ok=True)
     ICON.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(HERE / "nochebeat.svg", ICON)
+    shutil.copyfile(HERE / "nochebeat/assets/nochebeat.svg", ICON)
     ENTRY.write_text(f"""[Desktop Entry]
 Type=Application
 Name=NocheBeat
 Comment=Reproductor de música local
-Exec={quoted(sys.executable)} {quoted(HERE / "nochebeat.py")}
+Exec={quoted(sys.executable)} {quoted(HERE / "run.py")}
 Icon=nochebeat
 Terminal=false
 Categories=AudioVideo;Audio;Player;

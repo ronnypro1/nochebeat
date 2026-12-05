@@ -4,25 +4,7 @@ from PySide6.QtCore import QProcess, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QWidget
 
-RATE = 11025      # muestras por segundo, suficiente para dibujar
-WINDOW = 1024     # muestras que se analizan en cada cuadro
-BARS = 40
-
-
-def levels(samples, at):
-    """Altura (0 a 1) de cada barra en el segundo `at`."""
-    start = max(int(at * RATE), 0)
-    chunk = samples[start:start + WINDOW]
-    if len(chunk) < WINDOW:
-        return np.zeros(BARS)
-    spectrum = np.abs(np.fft.rfft(chunk * np.hanning(WINDOW))) / (WINDOW / 4)
-    # Bandas repartidas de forma logarítmica: más detalle en los graves.
-    edges = np.geomspace(3, len(spectrum), BARS + 1).astype(int)
-    peaks = np.array([spectrum[a:max(b, a + 1)].max()
-                      for a, b in zip(edges[:-1], edges[1:])])
-    decibels = 20 * np.log10(peaks + 1e-6)
-    return np.clip((decibels + 55) / 50, 0, 1)
-
+from nochebeat.core.spectrum import BARS, RATE, levels
 
 class Visualizer(QWidget):
     def __init__(self, color, parent=None):
@@ -62,6 +44,10 @@ class Visualizer(QWidget):
         """Actualiza las barras; con `at` en None (pausa) caen poco a poco."""
         target = np.zeros(BARS) if at is None else levels(self.samples, at)
         self.heights = np.maximum(target, self.heights * 0.82)
+        self.update()
+
+    def set_color(self, color):
+        self.color = QColor(color)
         self.update()
 
     def paintEvent(self, event):

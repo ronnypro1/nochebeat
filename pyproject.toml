@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nochebeat"
+dynamic = ["version"]
+description = "Reproductor de música local para Linux"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PySide6", "python-mpv", "mutagen", "numpy"]
+
+[project.optional-dependencies]
+mpris = ["PyGObject"]
+
+[project.gui-scripts]
+nochebeat = "nochebeat.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "nochebeat.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["nochebeat*"]
+
+[tool.setuptools.package-data]
+nochebeat = ["assets/*.svg"]
