@@ -14,10 +14,13 @@ def blurred(artwork):
     return tiny.scaled(96, 96, Qt.IgnoreAspectRatio, smooth)
 
 
-def paint(widget, picture, accent):
+def paint(widget, picture, accent, mode="neon"):
     painter = QPainter(widget)
     painter.setRenderHint(QPainter.SmoothPixmapTransform)
     area = widget.rect()
+    if mode == "black":
+        painter.fillRect(area, QColor("black"))
+        return
     painter.fillRect(area, QColor(BASE))
     if picture is not None:
         painter.setOpacity(0.35)

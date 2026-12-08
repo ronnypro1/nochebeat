@@ -468,6 +468,8 @@ class Window(ListActions, QWidget):
     def apply_preferences(self):
         wanted = self.preferences.enabled
         self.visualizer.setVisible(wanted("visualizer"))
+        self.visualizer.set_style(self.preferences.choice("visual_shape"),
+                                  self.preferences.choice("visual_color"))
         for tree in self.views:
             tree.setColumnHidden(2, not wanted("time"))
             tree.set_compact(wanted("compact"))
@@ -496,8 +498,9 @@ class Window(ListActions, QWidget):
     def set_accent(self, color):
         self.accent = color
         self.setStyleSheet(style(color, self.preferences.enabled("compact")))
+        black = self.preferences.choice("background_mode") == "black"
         self.backdrop = (background.blurred(self.now_playing.artwork)
-                         if self.preferences.enabled("background") else None)
+                         if self.preferences.enabled("background") and not black else None)
         self.lyrics_page.set_color(color)
         for part in (self.visualizer, self.controls, self.now_playing, self.sidebar):
             part.set_color(color)
@@ -515,7 +518,8 @@ class Window(ListActions, QWidget):
     # Eventos
 
     def paintEvent(self, event):
-        background.paint(self, self.backdrop, self.accent)
+        background.paint(self, self.backdrop, self.accent,
+                         self.preferences.choice("background_mode"))
 
     def resizeEvent(self, event):
         """En ventanas angostas el menú y la carátula ceden espacio a la lista."""
