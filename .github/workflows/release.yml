@@ -1,0 +1,43 @@
+name: Linux
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias de las pruebas
+        run: sudo apt-get update && sudo apt-get install -y python3-mutagen python3-numpy
+      - name: Pruebas
+        run: python3 -m unittest discover -s tests -t .
+      - name: Comprobar que la etiqueta coincide con la versión
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(python3 -c "import nochebeat; print(nochebeat.__version__)")
+          test "v$version" = "$GITHUB_REF_NAME"
+      - name: Construir el .deb
+        run: sh packaging/build-deb.sh
+      - name: Revisar el paquete
+        run: |
+          dpkg-deb -I dist/nochebeat_all.deb
+          dpkg-deb -c dist/nochebeat_all.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nochebeat-deb
+          path: dist/*.deb
+      - name: Publicar en Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.deb \
+            --title "NocheBeat ${GITHUB_REF_NAME#v}" --generate-notes

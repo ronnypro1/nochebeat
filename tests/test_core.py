@@ -3,6 +3,8 @@ import unittest
 from pathlib import Path
 
 from nochebeat.core.audio_filter import mpv_filter
+from nochebeat.core import lyrics
+from nochebeat.core.library import sort_songs
 from nochebeat.core.lists import Lists
 from nochebeat.core.playlist import Playlist
 from nochebeat.core.text import clock, wrappable
@@ -138,3 +140,66 @@ class FormatTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LyricsTest(unittest.TestCase):
+    def test_parses_timed_lines_in_order(self):
+        text = "[ar:Alguien]\n[00:12.50]Segunda\n[00:01.00]Primera\n[01:02.5]Tercera"
+        found = lyrics.parse(text)
+        self.assertTrue(found.synced)
+        self.assertEqual([line for _, line in found.lines], ["Primera", "Segunda", "Tercera"])
+        self.assertEqual([ms for ms, _ in found.lines], [1000, 12500, 62500])
+
+    def test_repeated_stamps_and_word_times(self):
+        found = lyrics.parse("[00:05.00][00:20.00]<00:05.00>Estribillo <00:06.00>aquí")
+        self.assertEqual(found.lines, [(5000, "Estribillo aquí"), (20000, "Estribillo aquí")])
+
+    def test_offset_moves_the_lines(self):
+        found = lyrics.parse("[offset:500]\n[00:02.00]Hola")
+        self.assertEqual(found.lines, [(1500, "Hola")])
+
+    def test_plain_text_has_no_times(self):
+        found = lyrics.parse("Una\n\nDos")
+        self.assertFalse(found.synced)
+        self.assertEqual(found.lines, [(None, "Una"), (None, "Dos")])
+        self.assertEqual(found.index_at(5000), -1)
+
+    def test_empty_text_is_falsy(self):
+        self.assertFalse(lyrics.parse(""))
+        self.assertFalse(lyrics.parse("[ar:Nadie]"))
+
+    def test_current_line(self):
+        found = lyrics.parse("[00:01.00]a\n[00:03.00]b")
+        self.assertEqual(found.index_at(500), -1)
+        self.assertEqual(found.index_at(1000), 0)
+        self.assertEqual(found.index_at(2999), 0)
+        self.assertEqual(found.index_at(3000), 1)
+
+    def test_sidecar_lrc_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            song = Path(folder) / "tema.mp3"
+            song.write_bytes(b"")
+            (Path(folder) / "tema.lrc").write_text("[00:01.00]Hola", encoding="utf-8")
+            self.assertEqual(lyrics.from_sidecar(song).lines, [(1000, "Hola")])
+            self.assertFalse(lyrics.from_sidecar(Path(folder) / "otro.mp3"))
+
+    def test_choose_prefers_synced_and_close_duration(self):
+        results = [
+            {"plainLyrics": "x", "duration": 200},
+            {"syncedLyrics": "[00:01.00]y", "duration": 230},
+            {"syncedLyrics": "[00:01.00]z", "duration": 201},
+        ]
+        self.assertEqual(lyrics.choose(results, 200)["syncedLyrics"], "[00:01.00]z")
+        self.assertIsNone(lyrics.choose([{"plainLyrics": "x", "duration": 300}], 200))
+
+
+class SortTest(unittest.TestCase):
+    def test_sorting_modes(self):
+        songs = [
+            {"title": "beta", "artist": "Zeta", "added": 1},
+            {"title": "Alfa", "artist": "Beto", "added": 3},
+            {"title": "gamma", "artist": "beto", "added": 2},
+        ]
+        self.assertEqual([s["title"] for s in sort_songs(songs, "title")], ["Alfa", "beta", "gamma"])
+        self.assertEqual([s["title"] for s in sort_songs(songs, "artist")], ["Alfa", "gamma", "beta"])
+        self.assertEqual([s["title"] for s in sort_songs(songs, "recent")], ["Alfa", "gamma", "beta"])
