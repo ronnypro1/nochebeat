@@ -125,4 +125,6 @@ Tus favoritos, listas y ajustes se conservan al actualizar. Para ver qué versi�
 
 ## Licencia
 
-[MIT](LICENSE)
+Copyright (C) 2026 ronnypro1. NocheBeat es software libre: puedes usarlo, estudiarlo, copiarlo y mejorarlo
+bajo los términos de la [GNU GPL v3](LICENSE). Si publicas una versión modificada, debe seguir con la misma licencia
+y con su código disponible.
