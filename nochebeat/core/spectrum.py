@@ -3,7 +3,7 @@ import numpy as np
 
 RATE = 11025      # muestras por segundo, suficiente para dibujar
 WINDOW = 1024     # muestras que se analizan en cada cuadro
-BARS = 40
+BARS = 48
 
 
 def levels(samples, at):

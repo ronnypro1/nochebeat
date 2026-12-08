@@ -23,6 +23,15 @@ SWITCHES = {
     "online_lyrics": ("Buscar letras en internet", False),
     "check_updates": ("Avisar de versiones nuevas", True),
 }
+SHAPES = [("Barras finas", "bars"), ("Bloques", "blocks"), ("Espejo", "mirror")]
+VISUAL_COLORS = [("Degradado", "gradient"), ("Mi color", "solid"), ("Arcoíris", "rainbow"),
+                 ("Por altura", "height")]
+BACKGROUNDS = [("Neón", "neon"), ("Negro", "black")]
+CHOICES = {  # clave guardada -> (título, opciones)
+    "visual_shape": ("Forma del visualizador", SHAPES),
+    "visual_color": ("Color del visualizador", VISUAL_COLORS),
+    "background_mode": ("Fondo de la ventana", BACKGROUNDS),
+}
 SLEEP_CHOICES = [("Apagado", 0), ("15 minutos", 15), ("30 minutos", 30), ("45 minutos", 45),
                  ("1 hora", 60), ("1 hora y media", 90), ("2 horas", 120)]
 
@@ -51,6 +60,18 @@ class Preferences(QWidget):
                 note.setObjectName("muted")
                 note.setWordWrap(True)
                 layout.addWidget(note)
+        self.combos = {}
+        for key, (text, options) in CHOICES.items():
+            layout.addWidget(QLabel(text))
+            combo = QComboBox()
+            for name, value in options:
+                combo.addItem(name, value)
+            saved = str(settings.value(key, options[0][1]))
+            combo.setCurrentIndex(max(combo.findData(saved), 0))
+            combo.currentIndexChanged.connect(
+                lambda _=0, k=key, c=combo: self.save(k, c.currentData()))
+            layout.addWidget(combo, 0, Qt.AlignLeft)
+            self.combos[key] = combo
         layout.addWidget(QLabel("Color fijo"))
         grid = QGridLayout()
         grid.setSpacing(8)
@@ -126,6 +147,9 @@ class Preferences(QWidget):
 
     def enabled(self, key):
         return self.boxes[key].isChecked()
+
+    def choice(self, key):
+        return self.combos[key].currentData()
 
     def color(self):
         saved = str(self.settings.value("color", ACCENT))

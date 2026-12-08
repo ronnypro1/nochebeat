@@ -7,6 +7,13 @@ from PySide6.QtWidgets import QWidget
 from nochebeat.core.spectrum import BARS, RATE, levels
 
 
+def mix(a, b, amount):
+    """Color entre `a` y `b`; `amount` va de 0 (a) a 1 (b)."""
+    amount = min(max(amount, 0.0), 1.0)
+    return QColor(*(round(x + (y - x) * amount) for x, y in
+                    zip(a.getRgb()[:3], b.getRgb()[:3])))
+
+
 class Visualizer(QWidget):
     decoded = Signal(object)  # muestras de la canción, para la forma de onda
 
@@ -15,6 +22,8 @@ class Visualizer(QWidget):
         self.color = QColor(color)
         self.setFixedHeight(90)
         self.heights = np.zeros(BARS)
+        self.tops = np.zeros(BARS)  # puntas que caen despacio
+        self.shape, self.color_mode = "bars", "gradient"
         self.process = None
         self.clear()
 
@@ -70,25 +79,69 @@ class Visualizer(QWidget):
         """Actualiza las barras; con `at` en None (pausa) caen poco a poco."""
         target = np.zeros(BARS) if at is None else levels(self.samples, at)
         self.heights = np.maximum(target, self.heights * 0.82)
+        self.tops = np.maximum(self.heights, self.tops - 0.012)
+        self.update()
+
+    def set_style(self, shape, color_mode):
+        self.shape, self.color_mode = shape, color_mode
         self.update()
 
     def set_color(self, color):
         self.color = QColor(color)
         self.update()
 
+    def tone(self, x, level, row=0.0):
+        """Color de una barra o bloque. `x` es su lugar (0 a 1), `row` su altura relativa."""
+        white = QColor("white")
+        if self.color_mode == "rainbow":
+            return QColor.fromHsvF(min(x, 1.0) * 0.85, 0.65, 1.0)
+        if self.color_mode == "height":
+            return mix(self.color, white, 0.75 * level ** 2)
+        if self.color_mode == "gradient":
+            return mix(self.color, white, row * 0.7)
+        return self.color
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         painter.setPen(Qt.NoPen)
+        step = self.width() / BARS
+        width = step * 0.62          # barras finas y casi pegadas
+        full = self.height()
+        for i, level in enumerate(self.heights):
+            x = i * step + (step - width) / 2
+            share = i / max(BARS - 1, 1)
+            if self.shape == "blocks":
+                self.paint_blocks(painter, x, width, level, share, full)
+            elif self.shape == "mirror":
+                half = max(2.0, level * (full / 2 - 1))
+                painter.setBrush(self.tone(share, level, level))
+                painter.drawRoundedRect(QRectF(x, full / 2 - half, width, half * 2), width / 2, width / 2)
+            else:
+                height = 4 + level * (full - 4)
+                if self.color_mode == "gradient":
+                    painter.setBrush(self.fade())
+                else:
+                    painter.setBrush(self.tone(share, level))
+                painter.drawRoundedRect(QRectF(x, full - height, width, height), 2, 2)
+            if self.shape != "mirror" and self.tops[i] > 0.04:
+                painter.setBrush(mix(self.tone(share, self.tops[i], 1.0), QColor("white"), 0.4))
+                top = full - (4 + self.tops[i] * (full - 4)) - 4
+                painter.drawRoundedRect(QRectF(x, max(top, 0), width, 2.5), 1.2, 1.2)
+
+    def paint_blocks(self, painter, x, width, level, share, full):
+        size, gap = 5.0, 2.0
+        count = int(level * (full - 4) / (size + gap)) + 1
+        for row in range(count):
+            painter.setBrush(self.tone(share, level, row / max(full / (size + gap), 1)))
+            painter.drawRoundedRect(QRectF(x, full - (row + 1) * (size + gap) + gap, width, size), 1.5, 1.5)
+
+    def fade(self):
+        """Degradado vertical: blanco arriba, el color en medio y se apaga abajo."""
         gradient = QLinearGradient(0, 0, 0, self.height())
         gradient.setColorAt(0, QColor("white"))
         gradient.setColorAt(0.35, self.color)
         faded = QColor(self.color)
         faded.setAlpha(60)
         gradient.setColorAt(1, faded)
-        painter.setBrush(gradient)
-        step = self.width() / BARS
-        for i, level in enumerate(self.heights):
-            height = 4 + level * (self.height() - 4)
-            painter.drawRoundedRect(QRectF(i * step + step * 0.15, self.height() - height,
-                                           step * 0.7, height), 3, 3)
+        return gradient
