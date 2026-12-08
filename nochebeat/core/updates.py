@@ -1,0 +1,127 @@
+"""Buscar e instalar versiones nuevas desde GitHub, según cómo se instaló la app."""
+import json
+import re
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+import nochebeat
+from nochebeat import __version__
+
+REPO = "ronnypro1/nochebeat"
+API = f"https://api.github.com/repos/{REPO}/releases/latest"
+USER_AGENT = f"NocheBeat/{__version__} (https://github.com/{REPO})"
+PAGE = f"https://github.com/{REPO}/releases/latest"
+
+
+def parse_version(text):
+    """'v0.10.2' -> (0, 10, 2). Así 0.10.0 es más nueva que 0.9.0."""
+    return tuple(int(n) for n in re.findall(r"\d+", str(text).split("-")[0]))
+
+
+def is_newer(new, current=__version__):
+    a, b = parse_version(new), parse_version(current)
+    size = max(len(a), len(b))
+    return a + (0,) * (size - len(a)) > b + (0,) * (size - len(b))
+
+
+def release_from(data):
+    """Lo que interesa de la respuesta de GitHub: versión, página y el .deb."""
+    assets = [a for a in data.get("assets", []) if str(a.get("name", "")).endswith(".deb")]
+    named = [a for a in assets if a["name"] == "nochebeat_all.deb"]
+    pick = (named or assets or [None])[0]
+    return {
+        "version": str(data.get("tag_name", "")).lstrip("v"),
+        "page": data.get("html_url") or PAGE,
+        "deb": pick["browser_download_url"] if pick else None,
+    }
+
+
+def latest_release():
+    request = urllib.request.Request(API, headers={"User-Agent": USER_AGENT,
+                                                   "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(request, timeout=10) as response:
+        return release_from(json.loads(response.read().decode("utf-8")))
+
+
+def check():
+    """La versión nueva si la hay, o None. Falla con una excepción si no hay internet."""
+    release = latest_release()
+    return release if release["version"] and is_newer(release["version"]) else None
+
+
+def project_folder():
+    return Path(nochebeat.__file__).resolve().parent.parent
+
+
+def install_kind():
+    """'git' (carpeta clonada), 'deb', 'pipx' u 'other' (paquete de Arch, pip...)."""
+    folder = project_folder()
+    if (folder / ".git").exists():
+        return "git"
+    if str(folder).startswith("/usr/lib/python3"):
+        return "deb"
+    if "pipx" in sys.prefix:
+        return "pipx"
+    return "other"
+
+
+def _run(command, timeout=900):
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError:
+        return False, f"No se encontró «{command[0]}»."
+    except subprocess.TimeoutExpired:
+        return False, "Tardó demasiado."
+    text = (done.stdout + done.stderr).strip()
+    return done.returncode == 0, text.splitlines()[-1] if text else ""
+
+
+def git_pull(folder):
+    """Trae lo nuevo a la carpeta clonada, sin tocar cambios propios."""
+    ok, message = _run(["git", "-C", str(folder), "pull", "--ff-only"], timeout=180)
+    if not ok and not message:
+        message = "No se pudo actualizar con git."
+    return ok, message
+
+
+def download(url, destination, progress):
+    """Baja un archivo avisando el avance (0 a 100)."""
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(request, timeout=20) as response, open(destination, "wb") as out:
+        total = int(response.headers.get("Content-Length") or 0)
+        done = 0
+        while chunk := response.read(64 * 1024):
+            out.write(chunk)
+            done += len(chunk)
+            if total:
+                progress(min(99, done * 100 // total))
+    return destination
+
+
+def install_deb(path):
+    """Instala el .deb con permiso de administrador (Android pide lo mismo con su ventana)."""
+    return _run(["pkexec", "apt-get", "install", "-y", str(path)])
+
+
+def apply(release, cache_dir, progress):
+    """Actualiza según cómo se instaló. Devuelve (ok, mensaje)."""
+    kind = install_kind()
+    progress(-1)
+    if kind == "git":
+        return git_pull(project_folder())
+    if kind == "deb":
+        if not release.get("deb"):
+            return False, "Esta versión no trae el paquete .deb."
+        try:
+            path = download(release["deb"], Path(cache_dir) / "nochebeat_all.deb", progress)
+        except Exception as error:  # sin internet, disco lleno...
+            return False, f"No se pudo descargar: {error}"
+        progress(-1)
+        return install_deb(path)
+    if kind == "pipx":
+        return _run(["pipx", "install", "--force", f"git+https://github.com/{REPO}.git"])
+    return False, "Esta instalación no se puede actualizar desde aquí."

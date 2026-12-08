@@ -7,6 +7,7 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
+from nochebeat import __version__
 from nochebeat.config import ACCENT, APP_ID
 from nochebeat.core.audio_filter import mpv_filter
 from nochebeat.core import lyrics
@@ -26,6 +27,7 @@ from nochebeat.ui.lyrics_page import LyricsPage, OnlineLyrics
 from nochebeat.ui.now_playing import NowPlaying
 from nochebeat.ui.preferences import Preferences
 from nochebeat.ui.sidebar import Sidebar
+from nochebeat.ui.updater import UpdateBanner, Updater
 from nochebeat.ui.song_list import SongList
 from nochebeat.ui.theme import style
 from nochebeat.ui.visualizer import Visualizer
@@ -68,6 +70,8 @@ class Window(ListActions, QWidget):
             self.resume_last()
         else:
             self.refresh_lists()
+        if self.preferences.enabled("check_updates"):
+            self.updater.check()
         self.timer = self.every(200, self.tick)
         self.frames = self.every(33, self.animate)
 
@@ -128,6 +132,11 @@ class Window(ListActions, QWidget):
         self.online.ready.connect(self.lyrics_ready)
         self.preferences = Preferences(self.settings)
         self.preferences.sleep.connect(self.set_sleep)
+        self.updater = Updater()
+        self.updater.checked.connect(self.update_checked)
+        self.banner = UpdateBanner(self.updater)
+        self.banner.dismissed.connect(lambda v: self.settings.setValue("dismissed_update", v))
+        self.preferences.check_now.connect(self.check_updates_now)
         self.online_lyrics = self.preferences.enabled("online_lyrics")
         try:
             self.gains = [int(self.settings.value(f"eq{i}", 0)) for i in range(3)]
@@ -162,6 +171,7 @@ class Window(ListActions, QWidget):
 
         center = QVBoxLayout()
         center.setContentsMargins(6, 0, 0, 0)
+        center.addWidget(self.banner)
         center.addWidget(self.visualizer)
         center.addWidget(self.stack, 1)
         top = QHBoxLayout()
@@ -323,6 +333,23 @@ class Window(ListActions, QWidget):
         if self.source == ("songs",):
             self.playlist.replace_songs(list(self.library), self.current)
         self.mark_current()
+
+    # Actualizaciones
+
+    def check_updates_now(self):
+        self.preferences.show_update_status("Buscando…")
+        self.updater.check(manual=True)
+
+    def update_checked(self, release, error, manual):
+        if manual:
+            if error:
+                self.preferences.show_update_status("No se pudo comprobar. ¿Hay internet?")
+            elif release:
+                self.preferences.show_update_status(f"Hay una versión nueva: {release['version']}")
+            else:
+                self.preferences.show_update_status(f"Ya tienes la última versión ({__version__})")
+        if release and (manual or release["version"] != self.settings.value("dismissed_update", "")):
+            self.banner.show_found(release)
 
     # Letras y temporizador
 
