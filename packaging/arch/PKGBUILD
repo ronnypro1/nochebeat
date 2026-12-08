@@ -1,12 +1,12 @@
 # Maintainer: ronnypro1 <ronnypro1@users.noreply.github.com>
 # Uso (Arch, CachyOS, Manjaro):  cd packaging/arch && makepkg -si
 pkgname=nochebeat
-pkgver=0.6.2
+pkgver=0.6.3
 pkgrel=1
 pkgdesc="Reproductor de música local con diseño neón (PySide6 y mpv)"
 arch=('any')
 url="https://github.com/ronnypro1/nochebeat"
-license=('MIT')
+license=('GPL-3.0-only')
 depends=('pyside6' 'qt6-svg' 'mpv' 'python-mpv' 'python-mutagen' 'python-numpy' 'ffmpeg')
 optdepends=('python-gobject: control desde la barra del sistema (MPRIS)')
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')

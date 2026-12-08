@@ -1,2 +1,2 @@
 """NocheBeat: reproductor de música local para Linux."""
-__version__ = "0.6.2"
+__version__ = "0.6.3"
