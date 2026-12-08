@@ -1,10 +1,11 @@
 """Página de ajustes y sus valores guardados."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QGridLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QColorDialog, QGridLayout, QLabel,
                                QPushButton, QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT
+from nochebeat.ui.popups import RoundCombo
 from nochebeat.ui.theme import P
 
 SWATCHES = {
@@ -64,7 +65,7 @@ class Preferences(QWidget):
         self.combos = {}
         for key, (text, options) in CHOICES.items():
             layout.addWidget(QLabel(text))
-            combo = QComboBox()
+            combo = RoundCombo()
             for name, value in options:
                 combo.addItem(name, value)
             saved = str(settings.value(key, options[0][1]))
@@ -96,7 +97,7 @@ class Preferences(QWidget):
         self.update_note.setWordWrap(True)
         layout.addWidget(self.update_note)
         layout.addWidget(QLabel("Temporizador para dormir"))
-        self.sleep_box = QComboBox()
+        self.sleep_box = RoundCombo()
         for text, minutes in SLEEP_CHOICES:
             self.sleep_box.addItem(text, minutes)
         self.sleep_box.currentIndexChanged.connect(
