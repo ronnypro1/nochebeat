@@ -30,6 +30,7 @@ class Sidebar(QFrame):
             button.setObjectName("nav")
             button.setCheckable(True)
             button.setIcon(icon(picture))
+            button.setProperty("icon_name", picture)
             button.setIconSize(QSize(22, 22))
             button.setToolTip(text)
             button.setAccessibleName(text)

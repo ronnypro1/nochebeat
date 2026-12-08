@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QGridLayout, 
                                QPushButton, QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT
+from nochebeat.ui.theme import P
 
 SWATCHES = {
     "Magenta": ACCENT, "Rosa": "#ff3d8b", "Rojo": "#ff4d5e", "Naranja": "#ff8a3d",
@@ -26,11 +27,11 @@ SWITCHES = {
 SHAPES = [("Barras finas", "bars"), ("Bloques", "blocks"), ("Espejo", "mirror")]
 VISUAL_COLORS = [("Degradado", "gradient"), ("Mi color", "solid"), ("Arcoíris", "rainbow"),
                  ("Por altura", "height")]
-BACKGROUNDS = [("Neón", "neon"), ("Negro", "black")]
+BACKGROUNDS = [("Neón (oscuro)", "neon"), ("Negro", "black"), ("Claro", "light")]
 CHOICES = {  # clave guardada -> (título, opciones)
     "visual_shape": ("Forma del visualizador", SHAPES),
     "visual_color": ("Color del visualizador", VISUAL_COLORS),
-    "background_mode": ("Fondo de la ventana", BACKGROUNDS),
+    "background_mode": ("Tema", BACKGROUNDS),
 }
 SLEEP_CHOICES = [("Apagado", 0), ("15 minutos", 15), ("30 minutos", 30), ("45 minutos", 45),
                  ("1 hora", 60), ("1 hora y media", 90), ("2 horas", 120)]
@@ -125,11 +126,11 @@ class Preferences(QWidget):
         chosen = self.color().lower()
         for name, button in self.dots.items():
             color = SWATCHES[name]
-            border = "white" if color.lower() == chosen else "transparent"
+            border = P.text if color.lower() == chosen else "transparent"
             button.setStyleSheet(
                 f"QPushButton {{ background: {color}; border: 3px solid {border};"
                 f" border-radius: 16px; padding: 0; }}"
-                f"QPushButton:hover {{ border-color: white; }}")
+                f"QPushButton:hover {{ border-color: {P.text}; }}")
 
     def show_update_status(self, text):
         self.update_note.setText(text)

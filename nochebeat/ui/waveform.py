@@ -4,6 +4,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from nochebeat.core.spectrum import peaks
+from nochebeat.ui.theme import P
 
 BARS = 140
 
@@ -62,6 +63,6 @@ class Waveform(QWidget):
         for i, level in enumerate(self.heights):
             height = 4 + level * (self.height() - 4)
             played = (i + 0.5) / BARS <= self.fraction
-            painter.setBrush(self.color if played else QColor(255, 255, 255, 55))
+            painter.setBrush(self.color if played else QColor(*P.ink_rgb, 55))
             painter.drawRoundedRect(QRectF(i * step, (self.height() - height) / 2,
                                            max(step * 0.65, 1), height), 1.5, 1.5)

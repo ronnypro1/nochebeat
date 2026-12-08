@@ -5,7 +5,7 @@ from pathlib import Path
 from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
-                               QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+                               QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from nochebeat import __version__
 from nochebeat.config import ACCENT, APP_ID
@@ -21,7 +21,7 @@ from nochebeat.ui.browse_pages import GroupPage
 from nochebeat.ui.colors import accent_from
 from nochebeat.ui.controls import Controls
 from nochebeat.ui.equalizer import Equalizer
-from nochebeat.ui.icons import icon_button
+from nochebeat.ui.icons import icon, icon_button
 from nochebeat.ui.library_pages import FavoritesPage, PlaylistsPage
 from nochebeat.ui.list_actions import ListActions
 from nochebeat.ui.lyrics_page import LyricsPage, OnlineLyrics
@@ -30,7 +30,7 @@ from nochebeat.ui.preferences import Preferences
 from nochebeat.ui.sidebar import Sidebar
 from nochebeat.ui.updater import UpdateBanner, Updater
 from nochebeat.ui.song_list import SongList
-from nochebeat.ui.theme import style
+from nochebeat.ui.theme import set_mode, style
 from nochebeat.ui.visualizer import Visualizer
 
 
@@ -467,6 +467,8 @@ class Window(ListActions, QWidget):
 
     def apply_preferences(self):
         wanted = self.preferences.enabled
+        if set_mode(self.preferences.choice("background_mode") == "light"):
+            self.refresh_icons()
         self.visualizer.setVisible(wanted("visualizer"))
         self.visualizer.set_style(self.preferences.choice("visual_shape"),
                                   self.preferences.choice("visual_color"))
@@ -480,6 +482,14 @@ class Window(ListActions, QWidget):
             self.online_lyrics = online
             if online and self.current and not self.lyrics_page.lyrics:
                 self.load_lyrics(self.current)
+
+    def refresh_icons(self):
+        """Vuelve a dibujar los iconos con los colores del tema actual."""
+        for button in self.findChildren(QPushButton):
+            name = button.property("icon_name")
+            if name:
+                button.setIcon(icon(name))
+        self.preferences.mark_color()
 
     def arrange_lists(self):
         compact = self.preferences.enabled("compact")

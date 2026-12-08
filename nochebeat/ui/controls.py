@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QSlider,
 
 from nochebeat.core.text import clock
 from nochebeat.ui.icons import icon, icon_button
-from nochebeat.ui.theme import MUTED, ON_ACCENT, glow
+from nochebeat.ui.theme import ON_ACCENT, P, glow
 from nochebeat.ui.waveform import Waveform
 
 MODE_NAMES = {"off": "No repetir", "list": "Repetir lista",
@@ -66,20 +66,22 @@ class Controls(QFrame):
         layout.addLayout(row)
 
     def set_playing(self, playing):
+        self.playing = playing
         self.play_button.setIcon(icon("pause" if playing else "play", ON_ACCENT))
 
     def set_color(self, color):
         self.waveform.set_color(color)
+        self.set_playing(getattr(self, "playing", False))
         glow(self.play_button, color, 36)
 
     def show_mode(self, mode, accent):
-        self.repeat_button.setIcon(icon(mode, MUTED if mode == "off" else accent))
+        self.repeat_button.setIcon(icon(mode, P.muted if mode == "off" else accent))
         self.repeat_button.setToolTip(MODE_NAMES[mode])
         self.repeat_button.setAccessibleName(MODE_NAMES[mode])
 
     def show_shuffle(self, on, accent):
         text = "Aleatorio activado" if on else "Aleatorio desactivado"
-        self.shuffle_button.setIcon(icon("shuffle", accent if on else MUTED))
+        self.shuffle_button.setIcon(icon("shuffle", accent if on else P.muted))
         self.shuffle_button.setToolTip(text)
         self.shuffle_button.setAccessibleName(text)
 
