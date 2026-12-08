@@ -244,3 +244,40 @@ class UpdatesTest(unittest.TestCase):
             self.assertTrue(ok)
             self.assertTrue((clone / "b.txt").is_file())
             self.assertFalse(updates.git_pull(Path(folder) / "no-existe")[0])
+
+
+class GroupTest(unittest.TestCase):
+    SONGS = [
+        {"path": "/m/a/1.mp3", "title": "B", "artist": "X", "album": "Uno", "track": 2},
+        {"path": "/m/a/2.mp3", "title": "A", "artist": "X", "album": "Uno", "track": 1},
+        {"path": "/m/b/3.mp3", "title": "C", "artist": "Y", "album": "", "track": 0},
+        {"path": "/m/b/4.mp3", "title": "D", "artist": "Z", "album": "Dos", "track": 0},
+    ]
+
+    def test_albums(self):
+        from nochebeat.core.library import albums_of
+        groups = albums_of(self.SONGS)
+        self.assertEqual([g["name"] for g in groups], ["Dos", "Uno", "Sin álbum"])
+        uno = groups[1]
+        self.assertEqual([s["title"] for s in uno["songs"]], ["A", "B"])  # por pista
+        self.assertEqual(uno["subtitle"], "X")
+
+    def test_folders(self):
+        from nochebeat.core.library import folders_of
+        groups = folders_of(self.SONGS)
+        self.assertEqual([(g["name"], len(g["songs"])) for g in groups], [("a", 2), ("b", 2)])
+
+    def test_forget(self):
+        import tempfile
+        from pathlib import Path
+        from nochebeat.core.lists import Lists
+        with tempfile.TemporaryDirectory() as folder:
+            lists = Lists(Path(folder) / "l.json")
+            lists.toggle_favorite("/x.mp3")
+            lists.create("Mi lista")
+            lists.add("Mi lista", "/x.mp3")
+            lists.add("Mi lista", "/y.mp3")
+            lists.forget("/x.mp3")
+            self.assertEqual(lists.favorites, [])
+            self.assertEqual(lists.playlists["Mi lista"], ["/y.mp3"])
+            self.assertEqual(Lists(Path(folder) / "l.json").playlists["Mi lista"], ["/y.mp3"])

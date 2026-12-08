@@ -9,8 +9,9 @@ from nochebeat.core.text import clock
 _thumbnails = {}  # ruta -> miniatura ya preparada
 
 
-def thumbnail(path):
-    if path not in _thumbnails:
+def thumbnail(path, side=80):
+    key = (path, side)
+    if key not in _thumbnails:
         picture = QPixmap()
         data = read_cover(path)
         if data:
@@ -18,9 +19,9 @@ def thumbnail(path):
         if picture.isNull():
             picture = QPixmap(40, 40)
             picture.fill(Qt.darkMagenta)
-        _thumbnails[path] = QIcon(picture.scaled(80, 80, Qt.KeepAspectRatioByExpanding,
-                                                 Qt.SmoothTransformation))
-    return _thumbnails[path]
+        _thumbnails[key] = QIcon(picture.scaled(side, side, Qt.KeepAspectRatioByExpanding,
+                                                Qt.SmoothTransformation))
+    return _thumbnails[key]
 
 
 class SongList(QTreeWidget):

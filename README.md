@@ -96,6 +96,8 @@ Tus favoritos, listas y ajustes se conservan al actualizar. Para ver qué versi�
   buscarla en [LRCLIB](https://lrclib.net) (opcional, apagado por defecto)
 - Recuerda la última canción y el segundo donde te quedaste
 - Temporizador para dormir (15 minutos a 2 horas)
+- Álbumes y Carpetas: cuadrículas con carátula; al abrir una ves sus canciones y suenan en ese orden (Esc o «Volver» regresa)
+- Eliminar una canción del disco: clic derecho → «Eliminar del disco…». Pide confirmación y la manda a la papelera, así que se puede recuperar
 - Orden de la lista: título, artista o recientes
 - Visualizador que sigue el audio
 - Ecualizador de graves, medios y agudos

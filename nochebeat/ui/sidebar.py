@@ -5,7 +5,8 @@ from PySide6.QtWidgets import QButtonGroup, QFrame, QLabel, QPushButton, QVBoxLa
 from nochebeat.ui.icons import icon
 from nochebeat.ui.theme import glow
 
-SECTIONS = [("songs", "Canciones", "songs"), ("favorites", "Favoritos", "heart"),
+SECTIONS = [("songs", "Canciones", "songs"), ("albums", "Álbumes", "album"),
+            ("folders", "Carpetas", "folder"), ("favorites", "Favoritos", "heart"),
             ("playlists", "Listas", "playlists"), ("queue", "Cola", "queue_page"), ("lyrics", "Letra", "lyrics"),
             ("equalizer", "Ecualizador", "eq"), ("settings", "Ajustes", "settings")]
 
