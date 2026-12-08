@@ -50,6 +50,14 @@ QPushButton:disabled {{ color: {MUTED}; background: rgba(255, 255, 255, 8); }}
 QPushButton#flat:disabled {{ background: transparent; }}
 QMenu::item {{ padding: 7px 22px; }}
 QMenu::item:disabled {{ color: rgba(255, 255, 255, 80); }}
+QListWidget {{ background: transparent; border: 0; outline: 0; }}
+QListWidget::item {{ padding: 6px 4px; background: transparent; }}
+QComboBox {{ background: rgba(255, 255, 255, 20); border: 1px solid transparent;
+    border-radius: 18px; padding: 8px 14px; }}
+QComboBox:hover, QComboBox:focus {{ border-color: {accent}; }}
+QComboBox::drop-down {{ border: 0; width: 22px; }}
+QComboBox QAbstractItemView {{ background: #1a1028; border: 1px solid {accent};
+    selection-background-color: {soft}; outline: 0; }}
 QTreeWidget {{ background: transparent; border: 0; outline: 0; }}
 QTreeWidget::item {{ height: {row_height}px; background: rgba(255, 255, 255, 8); }}
 QTreeWidget::item:hover {{ background: rgba(255, 255, 255, 28); }}

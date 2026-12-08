@@ -15,8 +15,22 @@ def scan_folder(folder):
     return [read_song(p) for p in files]
 
 
+def sort_songs(songs, mode):
+    """Ordena por título, artista o las más recientes primero."""
+    if mode == "recent":
+        return sorted(songs, key=lambda s: -s.get("added", 0))
+    if mode == "artist":
+        return sorted(songs, key=lambda s: (s["artist"].casefold(), s["title"].casefold()))
+    return sorted(songs, key=lambda s: s["title"].casefold())
+
+
 def read_song(path):
-    song = {"path": str(path), "title": path.stem, "artist": "", "length": 0}
+    path = Path(path)
+    try:
+        added = path.stat().st_mtime
+    except OSError:
+        added = 0
+    song = {"path": str(path), "title": path.stem, "artist": "", "length": 0, "added": added}
     try:
         audio = mutagen.File(path, easy=True)
         if audio is not None:

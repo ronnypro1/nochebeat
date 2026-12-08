@@ -1,14 +1,16 @@
 """Ventana principal: une la lógica, la interfaz y las integraciones."""
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT, APP_ID
 from nochebeat.core.audio_filter import mpv_filter
-from nochebeat.core.library import read_cover, scan_folder
+from nochebeat.core import lyrics
+from nochebeat.core.library import read_cover, scan_folder, sort_songs
 from nochebeat.core.lists import Lists
 from nochebeat.core.player import AudioPlayer
 from nochebeat.core.playlist import MODES, Playlist
@@ -20,12 +22,16 @@ from nochebeat.ui.equalizer import Equalizer
 from nochebeat.ui.icons import icon_button
 from nochebeat.ui.library_pages import FavoritesPage, PlaylistsPage
 from nochebeat.ui.list_actions import ListActions
+from nochebeat.ui.lyrics_page import LyricsPage, OnlineLyrics
 from nochebeat.ui.now_playing import NowPlaying
 from nochebeat.ui.preferences import Preferences
 from nochebeat.ui.sidebar import Sidebar
 from nochebeat.ui.song_list import SongList
 from nochebeat.ui.theme import style
 from nochebeat.ui.visualizer import Visualizer
+
+
+SORTS = [("title", "Título"), ("artist", "Artista"), ("recent", "Recientes")]
 
 
 class Window(ListActions, QWidget):
@@ -47,6 +53,9 @@ class Window(ListActions, QWidget):
         self.accent = ACCENT
         self.backdrop = None  # carátula desenfocada
         self.mpris = None
+        self.pending_seek = None  # segundo donde seguir al abrir la app
+        self.sleep_at = None  # momento en que el temporizador pausa la música
+        self.saved_at = 0.0
         self.build()
         self.shortcuts()
         self.restore()
@@ -56,6 +65,7 @@ class Window(ListActions, QWidget):
             QStandardPaths.MusicLocation)
         if folder and Path(folder).is_dir():
             self.load_folder(folder)
+            self.resume_last()
         else:
             self.refresh_lists()
         self.timer = self.every(200, self.tick)
@@ -90,8 +100,19 @@ class Window(ListActions, QWidget):
         self.search.textChanged.connect(self.list_view.filter)
         self.search.returnPressed.connect(self.play_first_found)
 
+        self.sort_box = QComboBox()
+        for _, text in SORTS:
+            self.sort_box.addItem(text)
+        saved_sort = self.settings.value("sort", "title")
+        self.sort_box.setCurrentIndex(next((i for i, (key, _) in enumerate(SORTS)
+                                            if key == saved_sort), 0))
+        self.sort_box.setToolTip("Ordenar por")
+        self.sort_box.setAccessibleName("Ordenar por")
+        self.sort_box.currentIndexChanged.connect(self.change_sort)
+
         search_bar = QHBoxLayout()
         search_bar.addWidget(self.search, 1)
+        search_bar.addWidget(self.sort_box)
         search_bar.addWidget(icon_button("folder", "Abrir carpeta", self.choose_folder, size=40))
         songs_page = self.page(search_bar, self.list_view)
         queue_title = QLabel("Cola de reproducción")
@@ -101,7 +122,13 @@ class Window(ListActions, QWidget):
         hint.setWordWrap(True)
         queue_page = self.page(queue_title, hint, self.queue_view)
 
+        self.lyrics_page = LyricsPage()
+        self.lyrics_page.seek_to.connect(self.seek_seconds)
+        self.online = OnlineLyrics()
+        self.online.ready.connect(self.lyrics_ready)
         self.preferences = Preferences(self.settings)
+        self.preferences.sleep.connect(self.set_sleep)
+        self.online_lyrics = self.preferences.enabled("online_lyrics")
         try:
             self.gains = [int(self.settings.value(f"eq{i}", 0)) for i in range(3)]
         except (TypeError, ValueError):
@@ -110,6 +137,7 @@ class Window(ListActions, QWidget):
 
         self.pages = {"songs": songs_page, "favorites": self.favorites_page,
                       "playlists": self.playlists_page, "queue": queue_page,
+                      "lyrics": self.lyrics_page,
                       "equalizer": self.equalizer, "settings": self.scrollable(self.preferences)}
         self.stack = QStackedWidget()
         for widget in self.pages.values():
@@ -224,7 +252,7 @@ class Window(ListActions, QWidget):
             self.load_folder(folder)
 
     def load_folder(self, folder):
-        self.library = scan_folder(folder)
+        self.library = sort_songs(scan_folder(folder), self.sort_mode())
         self.list_view.show_songs(self.library)
         self.list_view.filter(self.search.text())
         self.source = ("songs",)
@@ -243,22 +271,100 @@ class Window(ListActions, QWidget):
 
     # Reproducción
 
-    def start(self, song):
-        """Reproduce `song`; no hace nada si es None."""
+    def start(self, song, resume=None):
+        """Reproduce `song`; no hace nada si es None.
+
+        Con `resume` (segundos) la deja en pausa en ese punto.
+        """
         if song is None:
             return
         self.current = song
         self.queue_view.show_songs(self.playlist.queue)
         self.arrange_lists()
-        self.player.play(song["path"])
+        self.player.play(song["path"], paused=resume is not None)
+        self.pending_seek = resume if resume else None
         self.visualizer.load(song["path"])
-        self.controls.set_playing(True)
+        self.controls.set_playing(resume is None)
+        self.load_lyrics(song)
         cover = read_cover(song["path"])
         self.now_playing.show_song(song, cover)
         if self.mpris:
             self.mpris.new_song(song, cover)
         self.update_accent()
         self.show_favorite()
+
+    def resume_last(self):
+        """Deja lista la última canción, en pausa y donde se quedó."""
+        path = self.settings.value("last_path", "")
+        index = next((i for i, song in enumerate(self.library) if song["path"] == path), -1)
+        if index < 0:
+            return
+        try:
+            position = float(self.settings.value("last_pos", 0))
+        except (TypeError, ValueError):
+            position = 0.0
+        song = self.playlist.play_at(index)
+        self.list_view.select(index)
+        self.start(song, resume=position)
+
+    def save_position(self):
+        if self.current:
+            self.settings.setValue("last_path", self.current["path"])
+            self.settings.setValue("last_pos", float(self.player.time_pos or 0))
+
+    def sort_mode(self):
+        return SORTS[self.sort_box.currentIndex()][0]
+
+    def change_sort(self):
+        self.settings.setValue("sort", self.sort_mode())
+        self.library = sort_songs(self.library, self.sort_mode())
+        self.list_view.show_songs(self.library)
+        self.list_view.filter(self.search.text())
+        if self.source == ("songs",):
+            self.playlist.replace_songs(list(self.library), self.current)
+        self.mark_current()
+
+    # Letras y temporizador
+
+    def load_lyrics(self, song):
+        found = lyrics.from_file(song["path"])
+        if found:
+            self.lyrics_page.show_lyrics(found)
+        elif self.preferences.enabled("online_lyrics"):
+            self.lyrics_page.loading()
+            cache = QStandardPaths.writableLocation(QStandardPaths.CacheLocation)
+            self.online.fetch(song, Path(cache) / APP_ID / "lyrics")
+        else:
+            self.lyrics_page.message(
+                "Esta canción no trae letra. Activa «Buscar letras en internet» en Ajustes.")
+
+    def lyrics_ready(self, path, found):
+        if self.current and self.current["path"] == path:
+            if found:
+                self.lyrics_page.show_lyrics(found)
+            else:
+                self.lyrics_page.message("No se encontró la letra de esta canción.")
+
+    def seek_seconds(self, seconds):
+        if self.current:
+            self.player.seek(seconds)
+
+    def set_sleep(self, minutes):
+        self.sleep_at = time.monotonic() + minutes * 60 if minutes else None
+        if not minutes:
+            self.preferences.show_sleep("")
+
+    def check_sleep(self):
+        if self.sleep_at is None:
+            return
+        left = self.sleep_at - time.monotonic()
+        if left <= 0:
+            self.sleep_at = None
+            self.player.pause = True
+            self.controls.set_playing(False)
+            self.preferences.clear_sleep()
+        else:
+            self.preferences.show_sleep(f"Se pausará en {int(left // 60) + 1} min")
 
     def play_at(self, index):
         """Reproduce la canción número `index` de la lista general."""
@@ -330,6 +436,11 @@ class Window(ListActions, QWidget):
             tree.set_compact(wanted("compact"))
         self.arrange_lists()
         self.update_accent()
+        online = wanted("online_lyrics")
+        if online != self.online_lyrics:
+            self.online_lyrics = online
+            if online and self.current and not self.lyrics_page.lyrics:
+                self.load_lyrics(self.current)
 
     def arrange_lists(self):
         compact = self.preferences.enabled("compact")
@@ -350,6 +461,7 @@ class Window(ListActions, QWidget):
         self.setStyleSheet(style(color, self.preferences.enabled("compact")))
         self.backdrop = (background.blurred(self.now_playing.artwork)
                          if self.preferences.enabled("background") else None)
+        self.lyrics_page.set_color(color)
         for part in (self.visualizer, self.controls, self.now_playing, self.sidebar):
             part.set_color(color)
         self.controls.show_mode(self.mode, color)
@@ -387,12 +499,24 @@ class Window(ListActions, QWidget):
             self.mpris.update()
         if not self.current:
             return
-        self.controls.show_progress(self.player.time_pos, self.player.duration)
+        position = self.player.time_pos
+        self.controls.show_progress(position, self.player.duration)
+        self.lyrics_page.set_position(position)
+        if self.pending_seek is not None and self.player.duration:
+            self.player.seek(self.pending_seek)
+            self.pending_seek = None
+        self.check_sleep()
+        if time.monotonic() - self.saved_at > 2:
+            self.saved_at = time.monotonic()
+            if self.pending_seek is None:
+                self.save_position()
         if self.player.just_finished():
             self.controls.set_playing(False)
             self.follow(self.playlist.after_end(self.current))
 
     def closeEvent(self, event):
+        if self.pending_seek is None:
+            self.save_position()
         self.timer.stop()
         self.frames.stop()
         self.visualizer.stop()

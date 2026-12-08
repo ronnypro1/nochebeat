@@ -10,17 +10,63 @@ Reproductor de música local para Linux, hecho con Python, PySide6 y mpv.
 
 <sub>Las canciones y carátulas de las imágenes son inventadas, solo para la demostración.</sub>
 
-## Instalar (Arch / CachyOS)
+## Instalar
+
+### Ubuntu, Debian, Linux Mint, Pop!_OS (.deb)
+
+Necesita Ubuntu 24.04 o Debian 13 (o más nuevos). Baja el paquete de la
+[última versión](https://github.com/ronnypro1/nochebeat/releases/latest) e instálalo; `apt` pone solo lo que falte:
+
+    curl -LO https://github.com/ronnypro1/nochebeat/releases/latest/download/nochebeat_all.deb
+    sudo apt install ./nochebeat_all.deb
+
+Luego busca **NocheBeat** en el menú de aplicaciones.
+
+### Arch, CachyOS, Manjaro
 
     sudo pacman -S --needed pyside6 qt6-svg mpv python-mpv python-mutagen python-numpy ffmpeg python-gobject
-
-## Ejecutar
-
-    python run.py
-
-Para añadirlo al menú de aplicaciones:
-
+    git clone https://github.com/ronnypro1/nochebeat.git && cd nochebeat
     python install.py
+
+O como paquete: `cd packaging/arch && makepkg -si`.
+
+### Fedora y otras distribuciones
+
+Instala `mpv` (con su librería), `ffmpeg` y Python 3.10 o más nuevo. En Fedora, `ffmpeg` viene de
+[RPM Fusion](https://rpmfusion.org). Después:
+
+    sudo dnf install pipx        # o el gestor de tu distro
+    pipx ensurepath
+    pipx install "git+https://github.com/ronnypro1/nochebeat.git"
+    nochebeat
+
+Para el control desde la barra del sistema (MPRIS) instala también `PyGObject` con el gestor de tu distro
+(`python3-gobject` en Fedora).
+
+### Desde el código
+
+    git clone https://github.com/ronnypro1/nochebeat.git && cd nochebeat
+    python run.py            # abrir
+    python install.py        # añadir al menú de aplicaciones
+
+## Actualizar
+
+La forma más rápida según cómo lo instalaste:
+
+| Instalación | Comando |
+| --- | --- |
+| .deb (Ubuntu, Debian, Mint) | `curl -LO https://github.com/ronnypro1/nochebeat/releases/latest/download/nochebeat_all.deb && sudo apt install ./nochebeat_all.deb` |
+| Desde el código (git) | `cd nochebeat && git pull` |
+| pipx | `pipx install --force "git+https://github.com/ronnypro1/nochebeat.git"` |
+| Paquete de Arch | `cd packaging/arch && makepkg -si` (después de `git pull`) |
+
+Tus favoritos, listas y ajustes se conservan al actualizar. Para ver qué versión tienes: `python -c "import nochebeat; print(nochebeat.__version__)"`.
+
+## Desinstalar
+
+    sudo apt remove nochebeat        # .deb
+    pipx uninstall nochebeat         # pipx
+    python install.py --remove       # quita el acceso directo del menú (desde el código)
 
 ## Funciones
 
@@ -34,6 +80,12 @@ Para añadirlo al menú de aplicaciones:
 - Listas de reproducción: crear, renombrar, borrar y añadir canciones (botón + o clic derecho)
 - Favoritos y listas se guardan en `~/.local/share/nochebeat/listas.json`
 - Carátula incrustada o `cover.jpg`
+- Letras sincronizadas: resalta la línea que suena y puedes hacer clic en una para saltar a ella. Lee la
+  letra del archivo (MP3, FLAC, Ogg/Opus, M4A) o de un `.lrc` con el mismo nombre; si no hay, puede
+  buscarla en [LRCLIB](https://lrclib.net) (opcional, apagado por defecto)
+- Recuerda la última canción y el segundo donde te quedaste
+- Temporizador para dormir (15 minutos a 2 horas)
+- Orden de la lista: título, artista o recientes
 - Visualizador que sigue el audio
 - Ecualizador de graves, medios y agudos
 - Color de la interfaz según la carátula
@@ -49,6 +101,7 @@ Para añadirlo al menú de aplicaciones:
       ui/             ventana, paneles, tema e iconos
       integrations/   conexión con el sistema (MPRIS)
       assets/         icono
+    packaging/        paquete .deb y PKGBUILD de Arch
     docs/             imágenes del README
     tests/            pruebas de la lógica
 

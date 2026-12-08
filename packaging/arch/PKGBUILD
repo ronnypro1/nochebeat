@@ -1,0 +1,38 @@
+# Maintainer: ronnypro1 <ronnypro1@users.noreply.github.com>
+# Uso (Arch, CachyOS, Manjaro):  cd packaging/arch && makepkg -si
+pkgname=nochebeat
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Reproductor de música local con diseño neón (PySide6 y mpv)"
+arch=('any')
+url="https://github.com/ronnypro1/nochebeat"
+license=('MIT')
+depends=('pyside6' 'qt6-svg' 'mpv' 'python-mpv' 'python-mutagen' 'python-numpy' 'ffmpeg')
+optdepends=('python-gobject: control desde la barra del sistema (MPRIS)')
+makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$pkgname-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 nochebeat/assets/nochebeat.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/nochebeat.svg"
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/nochebeat.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=NocheBeat
+Comment=Reproductor de música local
+Exec=nochebeat
+Icon=nochebeat
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+StartupWMClass=nochebeat
+DESKTOP
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

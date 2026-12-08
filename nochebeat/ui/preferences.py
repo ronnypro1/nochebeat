@@ -1,8 +1,8 @@
 """Página de ajustes y sus valores guardados."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QCheckBox, QColorDialog, QGridLayout, QLabel, QPushButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QGridLayout, QLabel,
+                               QPushButton, QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT
 
@@ -20,11 +20,15 @@ SWITCHES = {
     "artist": ("Mostrar columna Artista", True),
     "time": ("Mostrar columna Tiempo", True),
     "compact": ("Lista compacta", False),
+    "online_lyrics": ("Buscar letras en internet", False),
 }
+SLEEP_CHOICES = [("Apagado", 0), ("15 minutos", 15), ("30 minutos", 30), ("45 minutos", 45),
+                 ("1 hora", 60), ("1 hora y media", 90), ("2 horas", 120)]
 
 
 class Preferences(QWidget):
     changed = Signal()
+    sleep = Signal(int)  # minutos hasta pausar; 0 es apagado
 
     def __init__(self, settings, parent=None):
         super().__init__(parent)
@@ -40,6 +44,11 @@ class Preferences(QWidget):
             box.toggled.connect(lambda on, k=key: self.save(k, on))
             layout.addWidget(box)
             self.boxes[key] = box
+            if key == "online_lyrics":
+                note = QLabel("Para las canciones sin letra. Envía el título y el artista a lrclib.net.")
+                note.setObjectName("muted")
+                note.setWordWrap(True)
+                layout.addWidget(note)
         layout.addWidget(QLabel("Color fijo"))
         grid = QGridLayout()
         grid.setSpacing(8)
@@ -54,6 +63,16 @@ class Preferences(QWidget):
         other.clicked.connect(lambda _=False: self.custom())
         layout.addWidget(other, 0, Qt.AlignLeft)
         self.mark_color()
+        layout.addWidget(QLabel("Temporizador para dormir"))
+        self.sleep_box = QComboBox()
+        for text, minutes in SLEEP_CHOICES:
+            self.sleep_box.addItem(text, minutes)
+        self.sleep_box.currentIndexChanged.connect(
+            lambda _=0: self.sleep.emit(self.sleep_box.currentData()))
+        layout.addWidget(self.sleep_box, 0, Qt.AlignLeft)
+        self.sleep_note = QLabel("")
+        self.sleep_note.setObjectName("muted")
+        layout.addWidget(self.sleep_note)
         hint = QLabel("Atajos: Espacio pausa, ← → cambian de canción, Ctrl+F busca, "
                       "Ctrl+D marca favorita.")
         hint.setObjectName("muted")
@@ -80,6 +99,17 @@ class Preferences(QWidget):
                 f"QPushButton {{ background: {color}; border: 3px solid {border};"
                 f" border-radius: 16px; padding: 0; }}"
                 f"QPushButton:hover {{ border-color: white; }}")
+
+    def clear_sleep(self):
+        """El temporizador terminó: vuelve a «Apagado» sin avisar de nuevo."""
+        self.sleep_box.blockSignals(True)
+        self.sleep_box.setCurrentIndex(0)
+        self.sleep_box.blockSignals(False)
+        self.sleep_note.setText("")
+
+    def show_sleep(self, text):
+        if self.sleep_note.text() != text:
+            self.sleep_note.setText(text)
 
     def enabled(self, key):
         return self.boxes[key].isChecked()

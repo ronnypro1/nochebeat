@@ -7,10 +7,10 @@ class AudioPlayer:
         self._mpv = mpv.MPV(video=False, ytdl=False, keep_open=True)
         self._armed = False  # evita avisar dos veces del mismo final
 
-    def play(self, path):
+    def play(self, path, paused=False):
         self._armed = False
         self._mpv.play(path)
-        self._mpv.pause = False
+        self._mpv.pause = paused
 
     def seek(self, seconds, reference="absolute"):
         self._mpv.seek(seconds, reference)
