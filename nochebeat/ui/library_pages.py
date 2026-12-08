@@ -1,8 +1,9 @@
 """Páginas de Favoritos y de Listas de reproducción."""
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from nochebeat.ui.icons import icon_button
+from nochebeat.ui.popups import RoundMenu
 from nochebeat.ui.song_list import SongList
 
 
@@ -108,7 +109,7 @@ class PlaylistsPage(QWidget):
         self.selected.emit()
 
     def choose(self):
-        menu = QMenu(self)
+        menu = RoundMenu(self)
         for name in self.lists.names():
             action = menu.addAction(name.replace("&", "&&"))
             action.triggered.connect(lambda _=False, n=name: self.open(n))

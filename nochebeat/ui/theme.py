@@ -62,7 +62,11 @@ def style(accent, compact=False):
     return f"""
 QWidget {{ background: transparent; color: {P.text}; font-size: 14px; }}
 QDialog, QMenu, QToolTip, QColorDialog QWidget {{ background: {P.menu}; }}
-QMenu {{ border: 1px solid {accent}; padding: 4px; }}
+QMenu {{ background: {P.menu}; border: 1px solid {accent}; border-radius: 14px; padding: 6px; }}
+QMenu::item {{ padding: 8px 22px; margin: 1px 2px; border-radius: 9px; }}
+QMenu::separator {{ height: 1px; background: rgba({P.ink}, 35); margin: 5px 12px; }}
+QToolTip {{ background: {P.menu}; color: {P.text}; border: 1px solid {accent}; padding: 5px 9px; }}
+QComboBoxPrivateContainer {{ background: transparent; border: 0; }}
 QMenu::item:selected {{ background: {soft}; }}
 QFrame#sidebar {{ background: {P.sidebar}; border-radius: 16px; }}
 QFrame#footer {{ background: {P.footer}; border-top: 1px solid {accent}; }}
@@ -86,7 +90,6 @@ QLineEdit {{ background: rgba({P.ink}, 20); border: 1px solid transparent;
 QLineEdit:focus {{ border-color: {accent}; }}
 QPushButton:disabled {{ color: {P.muted}; background: rgba({P.ink}, 8); }}
 QPushButton#flat:disabled {{ background: transparent; }}
-QMenu::item {{ padding: 7px 22px; }}
 QMenu::item:disabled {{ color: rgba({P.ink}, 80); }}
 QFrame#banner {{ background: {soft}; border: 1px solid {accent}; border-radius: 14px; }}
 QFrame#card {{ background: {P.menu}; border: 1px solid {accent}; border-radius: 20px; }}
@@ -101,8 +104,11 @@ QComboBox {{ background: rgba({P.ink}, 20); border: 1px solid transparent;
     border-radius: 18px; padding: 8px 14px; }}
 QComboBox:hover, QComboBox:focus {{ border-color: {accent}; }}
 QComboBox::drop-down {{ border: 0; width: 22px; }}
-QComboBox QAbstractItemView {{ background: {P.menu}; border: 1px solid {accent};
-    selection-background-color: {soft}; outline: 0; }}
+QComboBox QAbstractItemView {{ background: {P.menu}; border: 1px solid {accent}; border-radius: 14px;
+    padding: 6px; selection-background-color: {soft}; selection-color: {P.text}; outline: 0; }}
+QComboBox QAbstractItemView::item {{ padding: 8px 14px; min-height: 22px; border: 0; border-radius: 9px; }}
+QComboBox QListView {{ outline: 0; }}
+QComboBox QAbstractItemView::item:selected {{ background: {soft}; }}
 QTreeWidget {{ background: transparent; border: 0; outline: 0; }}
 QTreeWidget::item {{ height: {row_height}px; background: rgba({P.ink}, 8); }}
 QTreeWidget::item:hover {{ background: rgba({P.ink}, 28); }}

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from nochebeat import __version__
@@ -26,6 +26,7 @@ from nochebeat.ui.library_pages import FavoritesPage, PlaylistsPage
 from nochebeat.ui.list_actions import ListActions
 from nochebeat.ui.lyrics_page import LyricsPage, OnlineLyrics
 from nochebeat.ui.now_playing import NowPlaying
+from nochebeat.ui.popups import RoundCombo
 from nochebeat.ui.preferences import Preferences
 from nochebeat.ui.sidebar import Sidebar
 from nochebeat.ui.updater import UpdateBanner, Updater
@@ -109,7 +110,7 @@ class Window(ListActions, QWidget):
         self.search.textChanged.connect(self.list_view.filter)
         self.search.returnPressed.connect(self.play_first_found)
 
-        self.sort_box = QComboBox()
+        self.sort_box = RoundCombo()
         for _, text in SORTS:
             self.sort_box.addItem(text)
         saved_sort = self.settings.value("sort", "title")

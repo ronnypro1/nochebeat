@@ -7,10 +7,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QFile
 from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import QDialog, QMenu
+from PySide6.QtWidgets import QDialog
 
 from nochebeat.core.library import albums_of, folders_of, read_song
 from nochebeat.ui.confirm import ConfirmDialog
+from nochebeat.ui.popups import RoundMenu
 
 
 class ListActions:
@@ -130,7 +131,7 @@ class ListActions:
 
     def song_menu(self, view, index):
         song = view.songs[index]
-        menu = QMenu(self)
+        menu = RoundMenu(self)
         if view is not self.queue_view:
             menu.addAction("Añadir a la cola").triggered.connect(
                 lambda _=False: self.enqueue(song))
@@ -197,6 +198,6 @@ class ListActions:
     def show_add_menu(self):
         """Botón + junto a la carátula."""
         if self.current:
-            menu = QMenu(self)
+            menu = RoundMenu(self)
             self.fill_list_menu(menu, self.current)
             menu.exec(QCursor.pos())
