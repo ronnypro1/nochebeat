@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QLabel, QListWidget, QListWidg
                                QVBoxLayout, QWidget)
 
 from nochebeat.core import lyrics as lyrics_core
-from nochebeat.ui.theme import MUTED, TEXT
+from nochebeat.ui.theme import P
 
 
 class OnlineLyrics(QObject):
@@ -81,11 +81,11 @@ class LyricsPage(QWidget):
             font.setBold(i == self.current)
             item.setFont(font)
             if i == self.current:
-                item.setForeground(QColor(self.color))
+                item.setForeground(QColor(P.readable(self.color)))
             elif self.current < 0 or not self.lyrics.synced:
-                item.setForeground(QColor(TEXT))
+                item.setForeground(QColor(P.text))
             else:
-                item.setForeground(QColor(MUTED))
+                item.setForeground(QColor(P.muted))
         # Las líneas cambian de tamaño: se vuelven a medir.
         self.list.doItemsLayout()
 

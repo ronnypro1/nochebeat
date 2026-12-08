@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter
 from PySide6.QtWidgets import QWidget
 
 from nochebeat.core.spectrum import BARS, RATE, levels
+from nochebeat.ui.theme import P
 
 
 def mix(a, b, amount):
@@ -92,7 +93,7 @@ class Visualizer(QWidget):
 
     def tone(self, x, level, row=0.0):
         """Color de una barra o bloque. `x` es su lugar (0 a 1), `row` su altura relativa."""
-        white = QColor("white")
+        white = QColor(P.peak)
         if self.color_mode == "rainbow":
             return QColor.fromHsvF(min(x, 1.0) * 0.85, 0.65, 1.0)
         if self.color_mode == "height":
@@ -125,7 +126,7 @@ class Visualizer(QWidget):
                     painter.setBrush(self.tone(share, level))
                 painter.drawRoundedRect(QRectF(x, full - height, width, height), 2, 2)
             if self.shape != "mirror" and self.tops[i] > 0.04:
-                painter.setBrush(mix(self.tone(share, self.tops[i], 1.0), QColor("white"), 0.4))
+                painter.setBrush(mix(self.tone(share, self.tops[i], 1.0), QColor(P.peak), 0.4))
                 top = full - (4 + self.tops[i] * (full - 4)) - 4
                 painter.drawRoundedRect(QRectF(x, max(top, 0), width, 2.5), 1.2, 1.2)
 
@@ -139,7 +140,7 @@ class Visualizer(QWidget):
     def fade(self):
         """Degradado vertical: blanco arriba, el color en medio y se apaga abajo."""
         gradient = QLinearGradient(0, 0, 0, self.height())
-        gradient.setColorAt(0, QColor("white"))
+        gradient.setColorAt(0, QColor(P.peak))
         gradient.setColorAt(0.35, self.color)
         faded = QColor(self.color)
         faded.setAlpha(60)

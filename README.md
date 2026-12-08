@@ -96,7 +96,7 @@ Tus favoritos, listas y ajustes se conservan al actualizar. Para ver qué versi�
   buscarla en [LRCLIB](https://lrclib.net) (opcional, apagado por defecto)
 - Recuerda la última canción y el segundo donde te quedaste
 - Temporizador para dormir (15 minutos a 2 horas)
-- Visualizador de 48 barras finas con tres formas (barras, bloques, espejo) y cuatro colores (degradado, tu color, arcoíris, por altura), más un fondo negro opcional. Todo en Ajustes
+- Visualizador de 48 barras finas con tres formas (barras, bloques, espejo) y cuatro colores (degradado, tu color, arcoíris, por altura), y tres temas: neón (oscuro), negro y claro. Todo en Ajustes
 - Álbumes y Carpetas: cuadrículas con carátula; al abrir una ves sus canciones y suenan en ese orden (Esc o «Volver» regresa)
 - Eliminar una canción del disco: clic derecho → «Eliminar del disco…». Pide confirmación y la manda a la papelera, así que se puede recuperar
 - Orden de la lista: título, artista o recientes

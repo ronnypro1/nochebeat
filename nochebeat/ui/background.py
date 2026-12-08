@@ -2,7 +2,7 @@
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QRadialGradient
 
-from nochebeat.ui.theme import BASE
+from nochebeat.ui.theme import P
 
 
 def blurred(artwork):
@@ -21,16 +21,16 @@ def paint(widget, picture, accent, mode="neon"):
     if mode == "black":
         painter.fillRect(area, QColor("black"))
         return
-    painter.fillRect(area, QColor(BASE))
+    painter.fillRect(area, QColor(P.base))
     if picture is not None:
-        painter.setOpacity(0.35)
+        painter.setOpacity(0.22 if P.light else 0.35)
         painter.drawPixmap(area, picture)
         painter.setOpacity(1)
     for x, y, color in ((0.82, 0.15, accent), (0.12, 0.92, "#5b2bd6")):
         light = QRadialGradient(QPointF(area.width() * x, area.height() * y),
                                 area.width() * 0.5)
         tone = QColor(color)
-        tone.setAlpha(75)
+        tone.setAlpha(60 if P.light else 75)
         light.setColorAt(0, tone)
         tone.setAlpha(0)
         light.setColorAt(1, tone)

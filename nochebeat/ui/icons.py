@@ -4,7 +4,7 @@ from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QPushButton
 
-from nochebeat.ui.theme import TEXT
+from nochebeat.ui.theme import P
 
 LOOP = ('<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 014-4h14M7 22l-4-4 4-4"/>'
         '<path d="M21 13v1a4 4 0 01-4 4H3"/>')
@@ -40,7 +40,8 @@ LINES = {
 }
 
 
-def icon(name, color=TEXT):
+def icon(name, color=None):
+    color = color or P.text
     shape = FILLED.get(name) or LINES[name]
     fill = color if name in FILLED else "none"
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="{fill}" '
@@ -59,6 +60,7 @@ def icon_button(name, tip, action, size=48, kind="round", icon_size=24):
     button.setObjectName(kind)
     button.setFixedSize(size, size)
     button.setIcon(icon(name))
+    button.setProperty("icon_name", name)  # para repintarlo al cambiar de tema
     button.setIconSize(QSize(icon_size, icon_size))
     button.setToolTip(tip)
     button.setAccessibleName(tip)
