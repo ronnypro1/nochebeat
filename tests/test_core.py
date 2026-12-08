@@ -203,3 +203,44 @@ class SortTest(unittest.TestCase):
         self.assertEqual([s["title"] for s in sort_songs(songs, "title")], ["Alfa", "beta", "gamma"])
         self.assertEqual([s["title"] for s in sort_songs(songs, "artist")], ["Alfa", "gamma", "beta"])
         self.assertEqual([s["title"] for s in sort_songs(songs, "recent")], ["Alfa", "gamma", "beta"])
+
+
+class UpdatesTest(unittest.TestCase):
+    def test_versions_compare_as_numbers(self):
+        from nochebeat.core import updates
+        self.assertTrue(updates.is_newer("0.10.0", "0.9.0"))
+        self.assertTrue(updates.is_newer("v1.0", "0.9.9"))
+        self.assertFalse(updates.is_newer("0.3.0", "0.3.0"))
+        self.assertFalse(updates.is_newer("0.3", "0.3.0"))
+
+    def test_release_picks_the_fixed_name_deb(self):
+        from nochebeat.core import updates
+        data = {"tag_name": "v0.4.0", "html_url": "https://example.com/r", "assets": [
+            {"name": "nochebeat_0.4.0_all.deb", "browser_download_url": "https://example.com/a"},
+            {"name": "nochebeat_all.deb", "browser_download_url": "https://example.com/b"}]}
+        found = updates.release_from(data)
+        self.assertEqual(found, {"version": "0.4.0", "page": "https://example.com/r",
+                                 "deb": "https://example.com/b"})
+        self.assertIsNone(updates.release_from({"tag_name": "v1"})["deb"])
+
+    def test_git_pull_brings_new_commits(self):
+        import shutil
+        import subprocess
+        from nochebeat.core import updates
+        if not shutil.which("git"):
+            self.skipTest("sin git")
+        with tempfile.TemporaryDirectory() as folder:
+            origin, clone = Path(folder) / "origin", Path(folder) / "clone"
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+            subprocess.run([*git, "init", "-q", str(origin)], check=True)
+            (origin / "a.txt").write_text("1")
+            subprocess.run([*git, "-C", str(origin), "add", "."], check=True)
+            subprocess.run([*git, "-C", str(origin), "commit", "-qm", "uno"], check=True)
+            subprocess.run([*git, "clone", "-q", str(origin), str(clone)], check=True)
+            (origin / "b.txt").write_text("2")
+            subprocess.run([*git, "-C", str(origin), "add", "."], check=True)
+            subprocess.run([*git, "-C", str(origin), "commit", "-qm", "dos"], check=True)
+            ok, _ = updates.git_pull(clone)
+            self.assertTrue(ok)
+            self.assertTrue((clone / "b.txt").is_file())
+            self.assertFalse(updates.git_pull(Path(folder) / "no-existe")[0])

@@ -60,6 +60,17 @@ La forma más rápida según cómo lo instalaste:
 | pipx | `pipx install --force "git+https://github.com/ronnypro1/nochebeat.git"` |
 | Paquete de Arch | `cd packaging/arch && makepkg -si` (después de `git pull`) |
 
+### Actualizar desde el programa (desde la 0.3.0)
+
+Al abrir, NocheBeat revisa GitHub. Si hay una versión nueva aparece una barra arriba con **Actualizar**:
+
+- Instalación desde el código (git): hace `git pull` solo.
+- .deb: descarga el paquete y lo instala (te pide la contraseña del sistema).
+- pipx: reinstala el paquete.
+- Paquete de Arch u otra: te lleva a GitHub con las instrucciones.
+
+Al terminar pulsa **Reiniciar** y listo. Puedes apagar el aviso automático o buscar a mano en *Ajustes → Actualizaciones*. La versión 0.2.0 todavía no trae esto, así que pasar a la 0.3.0 se hace una vez con la tabla de arriba.
+
 Tus favoritos, listas y ajustes se conservan al actualizar. Para ver qué versión tienes: `python -c "import nochebeat; print(nochebeat.__version__)"`.
 
 ## Desinstalar

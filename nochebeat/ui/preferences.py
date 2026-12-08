@@ -21,6 +21,7 @@ SWITCHES = {
     "time": ("Mostrar columna Tiempo", True),
     "compact": ("Lista compacta", False),
     "online_lyrics": ("Buscar letras en internet", False),
+    "check_updates": ("Avisar de versiones nuevas", True),
 }
 SLEEP_CHOICES = [("Apagado", 0), ("15 minutos", 15), ("30 minutos", 30), ("45 minutos", 45),
                  ("1 hora", 60), ("1 hora y media", 90), ("2 horas", 120)]
@@ -29,6 +30,7 @@ SLEEP_CHOICES = [("Apagado", 0), ("15 minutos", 15), ("30 minutos", 30), ("45 mi
 class Preferences(QWidget):
     changed = Signal()
     sleep = Signal(int)  # minutos hasta pausar; 0 es apagado
+    check_now = Signal()  # botón «Buscar actualizaciones»
 
     def __init__(self, settings, parent=None):
         super().__init__(parent)
@@ -63,6 +65,14 @@ class Preferences(QWidget):
         other.clicked.connect(lambda _=False: self.custom())
         layout.addWidget(other, 0, Qt.AlignLeft)
         self.mark_color()
+        self.check_button = QPushButton("Buscar actualizaciones")
+        self.check_button.setAutoDefault(False)
+        self.check_button.clicked.connect(lambda _=False: self.check_now.emit())
+        layout.addWidget(self.check_button, 0, Qt.AlignLeft)
+        self.update_note = QLabel("")
+        self.update_note.setObjectName("muted")
+        self.update_note.setWordWrap(True)
+        layout.addWidget(self.update_note)
         layout.addWidget(QLabel("Temporizador para dormir"))
         self.sleep_box = QComboBox()
         for text, minutes in SLEEP_CHOICES:
@@ -99,6 +109,9 @@ class Preferences(QWidget):
                 f"QPushButton {{ background: {color}; border: 3px solid {border};"
                 f" border-radius: 16px; padding: 0; }}"
                 f"QPushButton:hover {{ border-color: white; }}")
+
+    def show_update_status(self, text):
+        self.update_note.setText(text)
 
     def clear_sleep(self):
         """El temporizador terminó: vuelve a «Apagado» sin avisar de nuevo."""

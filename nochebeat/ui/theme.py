@@ -50,6 +50,9 @@ QPushButton:disabled {{ color: {MUTED}; background: rgba(255, 255, 255, 8); }}
 QPushButton#flat:disabled {{ background: transparent; }}
 QMenu::item {{ padding: 7px 22px; }}
 QMenu::item:disabled {{ color: rgba(255, 255, 255, 80); }}
+QFrame#banner {{ background: {soft}; border: 1px solid {accent}; border-radius: 14px; }}
+QProgressBar {{ background: rgba(255, 255, 255, 30); border: 0; border-radius: 4px; max-height: 8px; }}
+QProgressBar::chunk {{ background: {accent}; border-radius: 4px; }}
 QListWidget {{ background: transparent; border: 0; outline: 0; }}
 QListWidget::item {{ padding: 6px 4px; background: transparent; }}
 QComboBox {{ background: rgba(255, 255, 255, 20); border: 1px solid transparent;
