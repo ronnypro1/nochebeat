@@ -95,3 +95,14 @@ class Lists:
         if path in paths:
             paths.remove(path)
             self.save()
+
+    def forget(self, path):
+        """Quita una canción de favoritos y de todas las listas (por ejemplo, al borrarla)."""
+        changed = path in self.favorites
+        self.favorites = [p for p in self.favorites if p != path]
+        for name, paths in self.playlists.items():
+            if path in paths:
+                self.playlists[name] = [p for p in paths if p != path]
+                changed = True
+        if changed:
+            self.save()

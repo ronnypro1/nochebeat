@@ -27,6 +27,7 @@ LINES = {
                  '<path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
     "heart": HEART,
     "playlists": '<path d="M4 6h16M4 12h10M4 18h10M18 13v8M14 17h8"/>',
+    "album": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>',
     "lyrics": '<path d="M4 5h16M4 10h12M4 15h16M4 20h9"/>',
     "plus": '<path d="M12 5v14M5 12h14"/>',
     "pencil": '<path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/>',

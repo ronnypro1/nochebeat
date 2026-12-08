@@ -51,6 +51,10 @@ QPushButton#flat:disabled {{ background: transparent; }}
 QMenu::item {{ padding: 7px 22px; }}
 QMenu::item:disabled {{ color: rgba(255, 255, 255, 80); }}
 QFrame#banner {{ background: {soft}; border: 1px solid {accent}; border-radius: 14px; }}
+QFrame#card {{ background: #1a1028; border: 1px solid {accent}; border-radius: 20px; }}
+QPushButton#danger {{ background: #ff5c6c; color: {ON_ACCENT}; font-weight: bold; }}
+QPushButton#danger:hover {{ background: #ff7b88; border-color: white; }}
+QPushButton#accent {{ background: {accent}; color: {ON_ACCENT}; font-weight: bold; }}
 QProgressBar {{ background: rgba(255, 255, 255, 30); border: 0; border-radius: 4px; max-height: 8px; }}
 QProgressBar::chunk {{ background: {accent}; border-radius: 4px; }}
 QListWidget {{ background: transparent; border: 0; outline: 0; }}

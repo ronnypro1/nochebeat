@@ -17,6 +17,7 @@ from nochebeat.core.player import AudioPlayer
 from nochebeat.core.playlist import MODES, Playlist
 from nochebeat.integrations import create_mpris
 from nochebeat.ui import background
+from nochebeat.ui.browse_pages import GroupPage
 from nochebeat.ui.colors import accent_from
 from nochebeat.ui.controls import Controls
 from nochebeat.ui.equalizer import Equalizer
@@ -88,8 +89,12 @@ class Window(ListActions, QWidget):
         self.favorites_page = FavoritesPage()
         self.playlists_page = PlaylistsPage(self.lists)
         self.playlists_page.selected.connect(self.refresh_lists)
-        self.views = (self.list_view, self.favorites_page.view,
-                      self.playlists_page.view, self.queue_view)
+        self.albums_page = GroupPage("Álbumes", "No hay canciones con álbum en esta carpeta.")
+        self.folders_page = GroupPage("Carpetas", "Abre una carpeta con música para verla aquí.")
+        for page in (self.albums_page, self.folders_page):
+            page.changed.connect(self.refresh_lists)
+        self.views = (self.list_view, self.favorites_page.view, self.playlists_page.view,
+                      self.albums_page.view, self.folders_page.view, self.queue_view)
         for view in self.views:
             view.menu_requested.connect(
                 lambda index, point, v=view: self.show_song_menu(v, index, point))
@@ -144,7 +149,8 @@ class Window(ListActions, QWidget):
             self.gains = [0, 0, 0]
         self.equalizer = Equalizer(self.gains)
 
-        self.pages = {"songs": songs_page, "favorites": self.favorites_page,
+        self.pages = {"songs": songs_page, "albums": self.albums_page,
+                      "folders": self.folders_page, "favorites": self.favorites_page,
                       "playlists": self.playlists_page, "queue": queue_page,
                       "lyrics": self.lyrics_page,
                       "equalizer": self.equalizer, "settings": self.scrollable(self.preferences)}
@@ -237,6 +243,9 @@ class Window(ListActions, QWidget):
     def escape(self):
         if self.playlists_page.cancel_name():
             return
+        page = self.stack.currentWidget()
+        if page in (self.albums_page, self.folders_page) and page.close_group():
+            return
         self.search.clear()
         self.list_view.setFocus()
 
@@ -267,6 +276,7 @@ class Window(ListActions, QWidget):
         self.list_view.filter(self.search.text())
         self.source = ("songs",)
         self.playlist.set_songs(list(self.library), self.current)
+        self.refresh_groups()
         self.refresh_lists()
         if not self.current:
             self.now_playing.artist.setText(

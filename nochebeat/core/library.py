@@ -30,15 +30,18 @@ def read_song(path):
         added = path.stat().st_mtime
     except OSError:
         added = 0
-    song = {"path": str(path), "title": path.stem, "artist": "", "length": 0, "added": added}
+    song = {"path": str(path), "title": path.stem, "artist": "", "album": "", "track": 0,
+            "length": 0, "added": added}
     try:
         audio = mutagen.File(path, easy=True)
         if audio is not None:
             song["length"] = audio.info.length
-            for key in ("title", "artist"):
+            for key in ("title", "artist", "album"):
                 values = (audio.tags or {}).get(key)
                 if values:
                     song[key] = values[0]
+            number = ((audio.tags or {}).get("tracknumber") or ["0"])[0]
+            song["track"] = int(str(number).split("/")[0] or 0)
     except Exception as error:  # un archivo dañado no debe cerrar la app
         print(f"No se pudieron leer las etiquetas de {path}: {error}", file=sys.stderr)
     return song
@@ -62,3 +65,36 @@ def read_cover(path):
         if file.is_file():
             return file.read_bytes()
     return None
+
+
+def _group(songs, key_of, name_of):
+    groups = {}
+    for song in songs:
+        key = key_of(song)
+        groups.setdefault(key, {"key": key, "name": name_of(key), "songs": []})["songs"].append(song)
+    return list(groups.values())
+
+
+def _artist_of(songs):
+    artists = {s["artist"] for s in songs if s["artist"]}
+    if not artists:
+        return ""
+    return artists.pop() if len(artists) == 1 else "Varios artistas"
+
+
+def albums_of(songs):
+    """Canciones agrupadas por álbum; las que no tienen álbum van al final."""
+    groups = _group(songs, lambda s: s.get("album", ""), lambda k: k or "Sin álbum")
+    for group in groups:
+        group["songs"].sort(key=lambda s: (s.get("track", 0) or 9999, s["title"].casefold()))
+        group["subtitle"] = _artist_of(group["songs"])
+    return sorted(groups, key=lambda g: (g["key"] == "", g["name"].casefold()))
+
+
+def folders_of(songs):
+    """Canciones agrupadas por la carpeta donde están guardadas."""
+    groups = _group(songs, lambda s: str(Path(s["path"]).parent),
+                    lambda k: Path(k).name or k)
+    for group in groups:
+        group["subtitle"] = ""
+    return sorted(groups, key=lambda g: g["name"].casefold())

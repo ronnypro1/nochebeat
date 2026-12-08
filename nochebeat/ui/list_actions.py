@@ -5,10 +5,12 @@ están reproduciendo: ("songs",), ("favorites",) o ("playlists", nombre).
 """
 from pathlib import Path
 
+from PySide6.QtCore import QFile
 from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import QMenu
+from PySide6.QtWidgets import QDialog, QMenu
 
-from nochebeat.core.library import read_song
+from nochebeat.core.library import albums_of, folders_of, read_song
+from nochebeat.ui.confirm import ConfirmDialog
 
 
 class ListActions:
@@ -28,6 +30,10 @@ class ListActions:
             return self.songs_for(self.lists.favorites)
         if source[0] == "playlists":
             return self.songs_for(self.lists.playlists.get(source[1], []))
+        if source[0] == "albums":
+            return self.albums_page.songs_of(source[1])
+        if source[0] == "folders":
+            return self.folders_page.songs_of(source[1])
         return list(self.library)
 
     def view_source(self, view):
@@ -35,11 +41,16 @@ class ListActions:
             return ("favorites",)
         if view is self.playlists_page.view:
             return ("playlists", self.playlists_page.current)
+        if view is self.albums_page.view:
+            return ("albums", self.albums_page.current)
+        if view is self.folders_page.view:
+            return ("folders", self.folders_page.current)
         return ("songs",)
 
     def source_view(self):
         """La tabla que muestra lo que se está reproduciendo, o None."""
-        for view in (self.list_view, self.favorites_page.view, self.playlists_page.view):
+        for view in (self.list_view, self.favorites_page.view, self.playlists_page.view,
+                     self.albums_page.view, self.folders_page.view):
             if self.view_source(view) == self.source:
                 return view
         return None
@@ -69,11 +80,19 @@ class ListActions:
         if self.source[0] == "playlists" and self.source[1] not in self.lists.playlists:
             self.source = ("songs",)  # borraron o renombraron la lista que sonaba
         songs = self.source_songs(self.source)
+        if self.source[0] in ("albums", "folders") and not songs:
+            self.source = ("songs",)  # ya no queda nada en ese álbum o carpeta
+            songs = self.source_songs(self.source)
         if songs != self.playlist.songs:
             self.playlist.replace_songs(songs, self.current)
         self.arrange_lists()
         self.mark_current()
         self.show_favorite()
+
+    def refresh_groups(self):
+        """Vuelve a agrupar la biblioteca en álbumes y carpetas."""
+        self.albums_page.show_groups(albums_of(self.library))
+        self.folders_page.show_groups(folders_of(self.library))
 
     def show_favorite(self):
         on = bool(self.current) and self.lists.is_favorite(self.current["path"])
@@ -123,7 +142,54 @@ class ListActions:
             name = self.playlists_page.current
             menu.addAction("Quitar de esta lista").triggered.connect(
                 lambda _=False: self.remove_from_list(name, song["path"]))
+        if view is not self.queue_view:
+            menu.addSeparator()
+            menu.addAction("Eliminar del disco…").triggered.connect(
+                lambda _=False: self.ask_delete(song))
         return menu
+
+    def ask_delete(self, song):
+        """Pide confirmar y manda el archivo a la papelera (se puede recuperar)."""
+        box = ConfirmDialog(
+            self, "¿Eliminar esta canción?",
+            song["title"] + (f' — {song["artist"]}' if song["artist"] else ""),
+            "El archivo se enviará a la papelera. Podrás recuperarlo desde allí.",
+            ok="Eliminar", danger=True)
+        if box.exec() == QDialog.Accepted:
+            self.delete_song(song)
+
+    def delete_song(self, song):
+        path = song["path"]
+        if not QFile.moveToTrash(path):
+            ConfirmDialog(self, "No se pudo eliminar",
+                          "", "No hay permiso para borrar el archivo o tu sistema no tiene papelera.",
+                          cancel=False).exec()
+            return
+        playing = bool(self.current) and self.current["path"] == path
+        following = self.playlist.next() if playing else None
+        if following and following["path"] == path:
+            following = None
+        self.lists.forget(path)
+        self.library = [s for s in self.library if s["path"] != path]
+        self.playlist.queue = [s for s in self.playlist.queue if s["path"] != path]
+        if playing:
+            self.current = None
+        self.list_view.show_songs(self.library)
+        self.list_view.filter(self.search.text())
+        self.queue_view.show_songs(self.playlist.queue)
+        self.refresh_groups()
+        self.refresh_lists()
+        if playing:
+            if following:
+                index = next((i for i, s in enumerate(self.playlist.songs)
+                              if s["path"] == following["path"]), -1)
+                self.start(self.playlist.play_at(index) if index >= 0 else following)
+                self.mark_current()
+            else:
+                self.player.pause = True
+                self.controls.set_playing(False)
+                self.now_playing.title.setText("NocheBeat")
+                self.now_playing.artist.setText("Canción eliminada")
 
     def show_song_menu(self, view, index, point):
         self.song_menu(view, index).exec(point)
