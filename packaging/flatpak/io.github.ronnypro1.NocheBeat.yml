@@ -64,6 +64,7 @@ modules:
   - name: libplacebo
     buildsystem: meson
     config-opts:
+      - --libdir=lib   # meson usaría lib64, y ni pkg-config ni el cargador buscan ahí
       - -Dvulkan=disabled
       - -Dopengl=disabled
       - -Dd3d11=disabled
@@ -78,23 +79,11 @@ modules:
         tag: v7.360.1
         commit: cee9b076f2c63104ccfd497fa79c39a867293ec4
 
-  # Diagnóstico temporal: muestra si mpv podrá encontrar libplacebo.
-  - name: revisar-libplacebo
-    buildsystem: simple
-    build-commands:
-      - echo "PKG_CONFIG_PATH=$PKG_CONFIG_PATH"
-      - ls -R /app/lib/pkgconfig /app/lib/x86_64-linux-gnu/pkgconfig 2>&1 | head -40 || true
-      - pkg-config --print-errors --modversion libplacebo || true
-      - cat /app/lib/pkgconfig/libplacebo.pc /app/lib/x86_64-linux-gnu/pkgconfig/libplacebo.pc 2>&1 | head -30 || true
-    sources: []
-
   # Solo la librería (libmpv): NocheBeat no usa el reproductor de mpv ni scripts.
   - name: mpv
     buildsystem: meson
-    build-options:
-      env:
-        PKG_CONFIG_PATH: /app/lib/pkgconfig:/app/lib/x86_64-linux-gnu/pkgconfig:/app/share/pkgconfig
     config-opts:
+      - --libdir=lib
       - -Dlibmpv=true
       - -Dcplayer=false
       - -Dlua=disabled
