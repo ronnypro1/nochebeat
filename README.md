@@ -24,6 +24,30 @@ Necesita Ubuntu 24.04 o Debian 13 (o más nuevos). Baja el paquete de la
 
 Luego busca **NocheBeat** en el menú de aplicaciones.
 
+### Cualquier distro (AppImage)
+
+Un solo archivo que trae todo lo que necesita (Python, Qt, mpv y ffmpeg). Descárgalo de la
+[última versión](https://github.com/ronnypro1/nochebeat/releases/latest), dale permiso y ábrelo:
+
+    curl -LO https://github.com/ronnypro1/nochebeat/releases/latest/download/NocheBeat-x86_64.AppImage
+    chmod +x NocheBeat-x86_64.AppImage
+    ./NocheBeat-x86_64.AppImage
+
+Se actualiza desde la propia app (barra "Actualizar"). Para tener acceso directo en el menú puedes usar
+[Gear Lever](https://flathub.org/apps/it.mijorus.gearlever) o AppImageLauncher. Si tu sistema es muy nuevo y
+falla por FUSE, usa `./NocheBeat-x86_64.AppImage --appimage-extract-and-run`.
+
+### Flatpak
+
+Descarga `NocheBeat.flatpak` de la [última versión](https://github.com/ronnypro1/nochebeat/releases/latest) e instálalo
+(necesita [Flathub](https://flathub.org/setup) activado, porque de ahí baja KDE Platform):
+
+    flatpak install --user NocheBeat.flatpak
+    flatpak run io.github.ronnypro1.NocheBeat
+
+Limitaciones de esta versión: todavía no tiene los controles de la barra del sistema (MPRIS), y al cambiar el
+idioma hay que cerrar y abrir la app a mano. Para actualizar, instala el `.flatpak` nuevo encima.
+
 ### Arch, CachyOS, Manjaro
 
     sudo pacman -S --needed pyside6 qt6-svg mpv python-mpv python-mutagen python-numpy ffmpeg python-gobject
@@ -57,6 +81,8 @@ La forma más rápida según cómo lo instalaste:
 
 | Instalación | Comando |
 | --- | --- |
+| AppImage | Desde la app (barra "Actualizar"), o baja el archivo nuevo |
+| Flatpak | Instala el `NocheBeat.flatpak` nuevo encima |
 | .deb (Ubuntu, Debian, Mint) | `curl -LO https://github.com/ronnypro1/nochebeat/releases/latest/download/nochebeat_all.deb && sudo apt install ./nochebeat_all.deb` |
 | Desde el código (git) | `cd nochebeat && git pull` |
 | pipx | `pipx install --force "git+https://github.com/ronnypro1/nochebeat.git"` |
@@ -69,7 +95,8 @@ Al abrir, NocheBeat revisa GitHub. Si hay una versión nueva aparece una barra a
 - Instalación desde el código (git): hace `git pull` solo.
 - .deb: descarga el paquete y lo instala (te pide la contraseña del sistema).
 - pipx: reinstala el paquete.
-- Paquete de Arch u otra: te lleva a GitHub con las instrucciones.
+- AppImage: baja el archivo nuevo y reemplaza el actual.
+- Flatpak, paquete de Arch u otra: te lleva a GitHub con las instrucciones.
 
 Al terminar pulsa **Reiniciar** y listo. Puedes apagar el aviso automático o buscar a mano en *Ajustes → Actualizaciones*. La versión 0.2.0 todavía no trae esto, así que pasar a la 0.3.0 se hace una vez con la tabla de arriba.
 
@@ -119,7 +146,7 @@ Tus favoritos, listas y ajustes se conservan al actualizar. Para ver qué versi�
       ui/             ventana, paneles, tema e iconos
       integrations/   conexión con el sistema (MPRIS)
       assets/         icono
-    packaging/        paquete .deb y PKGBUILD de Arch
+    packaging/        .deb, AppImage, Flatpak y PKGBUILD de Arch
     docs/             imágenes del README
     tests/            pruebas de la lógica
 

@@ -7,9 +7,9 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
-from nochebeat import __version__
 from nochebeat.config import ACCENT, APP_ID
 from nochebeat.core.audio_filter import mpv_filter
+from nochebeat.core import updates
 from nochebeat.core import lyrics
 from nochebeat.core.library import read_cover, scan_folder, sort_songs
 from nochebeat.core.lists import Lists
@@ -361,7 +361,7 @@ class Window(ListActions, QWidget):
                     tr("Hay una versión nueva: {version}", version=release["version"]))
             else:
                 self.preferences.show_update_status(
-                    tr("Ya tienes la última versión ({version})", version=__version__))
+                    tr("Ya tienes la última versión ({version})", version=updates.version_label()))
         if release and (manual or release["version"] != self.settings.value("dismissed_update", "")):
             self.banner.show_found(release)
 

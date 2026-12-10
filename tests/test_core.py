@@ -220,7 +220,7 @@ class UpdatesTest(unittest.TestCase):
             {"name": "nochebeat_all.deb", "browser_download_url": "https://example.com/b"}]}
         found = updates.release_from(data)
         self.assertEqual(found, {"version": "0.4.0", "page": "https://example.com/r",
-                                 "deb": "https://example.com/b"})
+                                 "deb": "https://example.com/b", "appimage": None})
         self.assertIsNone(updates.release_from({"tag_name": "v1"})["deb"])
 
     def test_git_pull_brings_new_commits(self):

@@ -7,7 +7,6 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QProgressBar,
                                QPushButton)
 
-from nochebeat import __version__
 from nochebeat.config import APP_ID
 from nochebeat.core import updates
 from nochebeat.i18n import tr
@@ -35,10 +34,18 @@ class Updater(QObject):
         threading.Thread(target=work, daemon=True).start()
 
 
+def can_restart():
+    """Dentro de Flatpak no se puede abrir la app de nuevo desde ella misma."""
+    return updates.install_kind() != "flatpak"
+
+
 def restart():
     """Cierra esta ventana y abre la app otra vez, ya actualizada."""
     folder = ""
-    if updates.install_kind() == "deb":
+    kind = updates.install_kind()
+    if kind == "appimage":
+        program, args = updates.appimage_path(), []
+    elif kind == "deb":
         program, args = "nochebeat", []
     else:
         program, args = sys.executable, ["-m", "nochebeat"]
@@ -92,8 +99,8 @@ class UpdateBanner(QFrame):
         self.later.setEnabled(True)
         self.main.setEnabled(True)
         self.text.setText(tr("Hay una versión nueva: {version} (tienes {current})",
-                             version=release["version"], current=__version__))
-        if updates.install_kind() == "other":
+                             version=release["version"], current=updates.version_label()))
+        if updates.install_kind() in ("other", "flatpak"):
             self.main.setText(tr("Cómo actualizar"))
             self.action(lambda: QDesktopServices.openUrl(QUrl(release["page"])))
         else:

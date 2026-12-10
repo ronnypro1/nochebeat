@@ -5,12 +5,12 @@ están reproduciendo: ("songs",), ("favorites",) o ("playlists", nombre).
 """
 from pathlib import Path
 
-from PySide6.QtCore import QFile
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QDialog
 
 from nochebeat.core.library import albums_of, folders_of, read_song
 from nochebeat.i18n import tr
+from nochebeat.integrations.trash import move_to_trash
 from nochebeat.ui.confirm import ConfirmDialog
 from nochebeat.ui.popups import RoundMenu
 
@@ -162,7 +162,7 @@ class ListActions:
 
     def delete_song(self, song):
         path = song["path"]
-        if not QFile.moveToTrash(path):
+        if not move_to_trash(path):
             ConfirmDialog(self, tr("No se pudo eliminar"), "",
                           tr("No hay permiso para borrar el archivo o tu sistema no tiene papelera."),
                           cancel=False).exec()

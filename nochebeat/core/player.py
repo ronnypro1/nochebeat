@@ -1,10 +1,24 @@
 """Motor de audio basado en mpv."""
-import mpv
+import ctypes.util
+import os
+
+# El AppImage trae su propia libmpv y avisa dónde está con esta variable.
+_BUNDLED = os.environ.get("NOCHEBEAT_LIBMPV")
+if _BUNDLED:
+    _find_library = ctypes.util.find_library
+    ctypes.util.find_library = lambda name: _BUNDLED if name == "mpv" else _find_library(name)
+
+import mpv  # noqa: E402
 
 
 class AudioPlayer:
     def __init__(self):
-        self._mpv = mpv.MPV(video=False, ytdl=False, keep_open=True)
+        try:
+            self._mpv = mpv.MPV(video=False, ytdl=False, keep_open=True)
+        except AttributeError:
+            # libmpv compilada sin Lua (como la del Flatpak): la opción ytdl no existe
+            # y tampoco hay nada de youtube-dl que apagar.
+            self._mpv = mpv.MPV(video=False, keep_open=True)
         self._armed = False  # evita avisar dos veces del mismo final
 
     def play(self, path, paused=False):

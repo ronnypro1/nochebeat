@@ -5,11 +5,12 @@ from PySide6.QtWidgets import (QCheckBox, QColorDialog, QDialog, QGridLayout, QL
                                QPushButton, QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT
+from nochebeat.core import updates
 from nochebeat.i18n import N_, language, resolve, tr
 from nochebeat.ui.confirm import ConfirmDialog
 from nochebeat.ui.popups import RoundCombo
 from nochebeat.ui.theme import P
-from nochebeat.ui.updater import restart
+from nochebeat.ui.updater import can_restart, restart
 
 SWATCHES = {
     N_("Magenta"): ACCENT, N_("Rosa"): "#ff3d8b", N_("Rojo"): "#ff4d5e", N_("Naranja"): "#ff8a3d",
@@ -123,6 +124,9 @@ class Preferences(QWidget):
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         layout.addWidget(hint)
+        about = QLabel(f"NocheBeat {updates.version_label()}")
+        about.setObjectName("muted")
+        layout.addWidget(about)
         layout.addStretch()
 
     def dot(self, name, color):
@@ -188,6 +192,12 @@ class Preferences(QWidget):
         self.settings.setValue("language", choice)
         if resolve(choice) == language():
             return  # ya se está usando ese idioma
+        if not can_restart():  # Flatpak: hay que abrirla a mano
+            ConfirmDialog(
+                self.window(), tr("Idioma guardado"), "",
+                tr("Cierra NocheBeat y ábrela de nuevo para usar el idioma elegido."),
+                cancel=False).exec()
+            return
         box = ConfirmDialog(
             self.window(), tr("Reiniciar para cambiar el idioma"), "",
             tr("NocheBeat se cerrará y se abrirá de nuevo para usar el idioma elegido."),

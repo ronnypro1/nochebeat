@@ -1,5 +1,6 @@
 """Buscar e instalar versiones nuevas desde GitHub, según cómo se instaló la app."""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -28,14 +29,18 @@ def is_newer(new, current=__version__):
 
 
 def release_from(data):
-    """Lo que interesa de la respuesta de GitHub: versión, página y el .deb."""
+    """Lo que interesa de la respuesta de GitHub: versión, página, el .deb y el AppImage."""
     assets = [a for a in data.get("assets", []) if str(a.get("name", "")).endswith(".deb")]
     named = [a for a in assets if a["name"] == "nochebeat_all.deb"]
     pick = (named or assets or [None])[0]
+    images = [a for a in data.get("assets", [])
+              if str(a.get("name", "")).endswith(".AppImage")]
+    image = images[0] if images else None
     return {
         "version": str(data.get("tag_name", "")).lstrip("v"),
         "page": data.get("html_url") or PAGE,
         "deb": pick["browser_download_url"] if pick else None,
+        "appimage": image["browser_download_url"] if image else None,
     }
 
 
@@ -56,8 +61,22 @@ def project_folder():
     return Path(nochebeat.__file__).resolve().parent.parent
 
 
+def appimage_path():
+    """Ruta del archivo .AppImage que se está ejecutando, o None."""
+    path = os.environ.get("APPIMAGE", "")
+    return path if path and Path(path).is_file() else None
+
+
+def in_flatpak():
+    return Path("/.flatpak-info").exists()
+
+
 def install_kind():
-    """'git' (carpeta clonada), 'deb', 'pipx' u 'other' (paquete de Arch, pip...)."""
+    """'appimage', 'flatpak', 'git' (carpeta clonada), 'deb', 'pipx' u 'other' (Arch, pip...)."""
+    if appimage_path():
+        return "appimage"
+    if in_flatpak():
+        return "flatpak"
     folder = project_folder()
     if (folder / ".git").exists():
         return "git"
@@ -66,6 +85,15 @@ def install_kind():
     if "pipx" in sys.prefix:
         return "pipx"
     return "other"
+
+
+KIND_NAMES = {"appimage": "AppImage", "flatpak": "Flatpak", "deb": ".deb", "pipx": "pipx", "git": "git"}
+
+
+def version_label():
+    """«0.8.0 · Flatpak»: la versión y cómo está instalada (sin sufijo si no se sabe)."""
+    name = KIND_NAMES.get(install_kind())
+    return f"{__version__} · {name}" if name else __version__
 
 
 def _run(command, timeout=900):
@@ -108,6 +136,25 @@ def install_deb(path):
     return _run(["pkexec", "apt-get", "install", "-y", str(path)])
 
 
+def update_appimage(release, progress):
+    """Baja el AppImage nuevo y reemplaza el archivo que se está usando."""
+    target = appimage_path()
+    if not target:
+        return False, tr("Esta instalación no se puede actualizar desde aquí.")
+    if not release.get("appimage"):
+        return False, tr("Esta versión no trae el AppImage.")
+    target = Path(target)
+    partial = target.with_name(target.name + ".nuevo")
+    try:
+        download(release["appimage"], partial, progress)
+        partial.chmod(0o755)
+        os.replace(partial, target)  # el programa en marcha sigue usando el archivo viejo
+    except Exception as error:  # sin internet, sin permiso de escritura...
+        partial.unlink(missing_ok=True)
+        return False, tr("No se pudo descargar: {error}", error=error)
+    return True, ""
+
+
 def apply(release, cache_dir, progress):
     """Actualiza según cómo se instaló. Devuelve (ok, mensaje)."""
     kind = install_kind()
@@ -123,6 +170,8 @@ def apply(release, cache_dir, progress):
             return False, tr("No se pudo descargar: {error}", error=error)
         progress(-1)
         return install_deb(path)
+    if kind == "appimage":
+        return update_appimage(release, progress)
     if kind == "pipx":
         return _run(["pipx", "install", "--force", f"git+https://github.com/{REPO}.git"])
     return False, tr("Esta instalación no se puede actualizar desde aquí.")
