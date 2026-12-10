@@ -11,8 +11,6 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
-from PySide6.QtCore import QFile
-
 from nochebeat.core.updates import in_flatpak
 
 
@@ -79,4 +77,5 @@ def move_to_trash(path):
         except OSError as error:
             print(f"Papelera: no se pudo mover ({error})", file=sys.stderr)
             return False
+    from PySide6.QtCore import QFile  # aquí y no arriba: así las pruebas corren sin Qt
     return QFile.moveToTrash(path)
