@@ -19,6 +19,7 @@ finish-args:
   - --socket=pulseaudio
   - --device=dri
   - --filesystem=xdg-music     # otras carpetas se eligen con el selector del sistema (portal)
+  - --filesystem=xdg-data/Trash  # papelera del usuario, para «Eliminar del disco…» si el portal no puede
 cleanup:
   - /include
   - /lib/pkgconfig

@@ -90,3 +90,35 @@ class VersionLabelTests(unittest.TestCase):
                                ("other", __version__)):
             with mock.patch.object(updates, "install_kind", return_value=kind):
                 self.assertEqual(updates.version_label(), expected)
+
+
+class TrashTests(unittest.TestCase):
+    def test_trash_to_folder_writes_file_and_info(self):
+        from nochebeat.integrations.trash import trash_to_folder
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "música").mkdir()
+            song = tmp / "música" / "canción uno.mp3"
+            song.write_text("datos")
+            trash = tmp / "Trash"
+            trash_to_folder(song, trash)
+            self.assertFalse(song.exists())
+            self.assertEqual((trash / "files" / "canción uno.mp3").read_text(), "datos")
+            info = (trash / "info" / "canción uno.mp3.trashinfo").read_text()
+            self.assertIn("[Trash Info]", info)
+            from urllib.parse import quote
+            self.assertIn("Path=" + quote(str(song)), info)
+            self.assertIn("DeletionDate=", info)
+
+    def test_trash_to_folder_does_not_overwrite_same_name(self):
+        from nochebeat.integrations.trash import trash_to_folder
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            trash = tmp / "Trash"
+            for text in ("uno", "dos"):
+                song = tmp / "a.mp3"
+                song.write_text(text)
+                trash_to_folder(song, trash)
+            self.assertEqual((trash / "files" / "a.mp3").read_text(), "uno")
+            self.assertEqual((trash / "files" / "a.1.mp3").read_text(), "dos")
+            self.assertTrue((trash / "info" / "a.1.mp3.trashinfo").exists())
