@@ -88,7 +88,9 @@ echo "==> Acceso directo, icono y arranque"
 install -Dm644 "$ROOT/nochebeat/assets/nochebeat.svg" "$APPDIR/$ID.svg" 2>/dev/null \
     || install -Dm644 "$(ls "$ROOT"/nochebeat/assets/*.svg | head -1)" "$APPDIR/$ID.svg"
 install -Dm644 "$APPDIR/$ID.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/$ID.svg"
-ln -sf "$ID.svg" "$APPDIR/.DirIcon"
+# .DirIcon debe ser un PNG de verdad (appimagetool rechaza un enlace a SVG)
+install -Dm644 "$ROOT/packaging/appimage/nochebeat-256.png" "$APPDIR/.DirIcon"
+install -Dm644 "$ROOT/packaging/appimage/nochebeat-256.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/$ID.png"
 install -Dm644 "$ROOT/packaging/linux/$ID.desktop" "$APPDIR/$ID.desktop"
 install -Dm644 "$ROOT/packaging/linux/$ID.desktop" "$APPDIR/usr/share/applications/$ID.desktop"
 install -Dm644 "$ROOT/packaging/linux/$ID.metainfo.xml" "$APPDIR/usr/share/metainfo/$ID.metainfo.xml"

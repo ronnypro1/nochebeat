@@ -6,6 +6,8 @@ export PATH="$HERE/usr/bin:$PATH"
 export LD_LIBRARY_PATH="$HERE/usr/lib:$HERE/usr/lib/$(uname -m)-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export PYTHONNOUSERSITE=1
 unset PYTHONHOME PYTHONPATH
+# Un estilo de Qt del sistema (p. ej. Darkly) no existe dentro del AppImage
+unset QT_STYLE_OVERRIDE
 for lib in "$HERE"/usr/lib/libmpv.so*; do
     [ -e "$lib" ] && export NOCHEBEAT_LIBMPV="$lib" && break
 done
