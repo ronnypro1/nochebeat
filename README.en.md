@@ -4,6 +4,12 @@
 
 A local music player for Linux, built with Python, PySide6 and mpv.
 
+[![Download .deb](https://img.shields.io/badge/Download-.deb-A81D33?style=for-the-badge&logo=debian&logoColor=white)](https://github.com/ronnypro1/nochebeat/releases/latest/download/nochebeat_all.deb)
+[![Download AppImage](https://img.shields.io/badge/Download-AppImage-2D7DD2?style=for-the-badge&logo=appimage&logoColor=white)](https://github.com/ronnypro1/nochebeat/releases/latest/download/NocheBeat-x86_64.AppImage)
+[![Download Flatpak](https://img.shields.io/badge/Download-Flatpak-4A90D9?style=for-the-badge&logo=flatpak&logoColor=white)](https://github.com/ronnypro1/nochebeat/releases/latest/download/NocheBeat.flatpak)
+
+<sub>One click downloads the latest version. What to do with each file is further down, in [Install](#install).</sub>
+
 ![NocheBeat in action](docs/demo.gif)
 
 | Songs | Playlists | Settings |
