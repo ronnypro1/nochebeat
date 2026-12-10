@@ -87,6 +87,15 @@ def install_kind():
     return "other"
 
 
+KIND_NAMES = {"appimage": "AppImage", "flatpak": "Flatpak", "deb": ".deb", "pipx": "pipx", "git": "git"}
+
+
+def version_label():
+    """«0.8.0 · Flatpak»: la versión y cómo está instalada (sin sufijo si no se sabe)."""
+    name = KIND_NAMES.get(install_kind())
+    return f"{__version__} · {name}" if name else __version__
+
+
 def _run(command, timeout=900):
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)

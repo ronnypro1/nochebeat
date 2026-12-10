@@ -80,3 +80,13 @@ class FilesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VersionLabelTests(unittest.TestCase):
+    def test_version_label(self):
+        from nochebeat import __version__
+        for kind, expected in (("flatpak", f"{__version__} · Flatpak"),
+                               ("appimage", f"{__version__} · AppImage"),
+                               ("other", __version__)):
+            with mock.patch.object(updates, "install_kind", return_value=kind):
+                self.assertEqual(updates.version_label(), expected)

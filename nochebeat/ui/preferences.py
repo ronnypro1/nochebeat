@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (QCheckBox, QColorDialog, QDialog, QGridLayout, QL
                                QPushButton, QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT
+from nochebeat.core import updates
 from nochebeat.i18n import N_, language, resolve, tr
 from nochebeat.ui.confirm import ConfirmDialog
 from nochebeat.ui.popups import RoundCombo
@@ -123,6 +124,9 @@ class Preferences(QWidget):
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         layout.addWidget(hint)
+        about = QLabel(f"NocheBeat {updates.version_label()}")
+        about.setObjectName("muted")
+        layout.addWidget(about)
         layout.addStretch()
 
     def dot(self, name, color):

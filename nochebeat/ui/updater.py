@@ -7,7 +7,6 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QProgressBar,
                                QPushButton)
 
-from nochebeat import __version__
 from nochebeat.config import APP_ID
 from nochebeat.core import updates
 from nochebeat.i18n import tr
@@ -100,7 +99,7 @@ class UpdateBanner(QFrame):
         self.later.setEnabled(True)
         self.main.setEnabled(True)
         self.text.setText(tr("Hay una versión nueva: {version} (tienes {current})",
-                             version=release["version"], current=__version__))
+                             version=release["version"], current=updates.version_label()))
         if updates.install_kind() in ("other", "flatpak"):
             self.main.setText(tr("Cómo actualizar"))
             self.action(lambda: QDesktopServices.openUrl(QUrl(release["page"])))
