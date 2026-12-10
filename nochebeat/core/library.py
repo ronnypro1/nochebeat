@@ -4,6 +4,8 @@ from pathlib import Path
 
 import mutagen
 
+from nochebeat.i18n import tr
+
 FORMATS = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".wav"}
 COVER_FILES = ("cover.jpg", "cover.png", "folder.jpg")
 
@@ -79,12 +81,12 @@ def _artist_of(songs):
     artists = {s["artist"] for s in songs if s["artist"]}
     if not artists:
         return ""
-    return artists.pop() if len(artists) == 1 else "Varios artistas"
+    return artists.pop() if len(artists) == 1 else tr("Varios artistas")
 
 
 def albums_of(songs):
     """Canciones agrupadas por álbum; las que no tienen álbum van al final."""
-    groups = _group(songs, lambda s: s.get("album", ""), lambda k: k or "Sin álbum")
+    groups = _group(songs, lambda s: s.get("album", ""), lambda k: k or tr("Sin álbum"))
     for group in groups:
         group["songs"].sort(key=lambda s: (s.get("track", 0) or 9999, s["title"].casefold()))
         group["subtitle"] = _artist_of(group["songs"])

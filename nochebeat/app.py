@@ -2,10 +2,12 @@
 import locale
 import sys
 
+from PySide6.QtCore import QSettings
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from nochebeat.config import ACCENT, APP_ID, ICON_FILE
+from nochebeat.i18n import set_language
 from nochebeat.ui.theme import style
 from nochebeat.ui.window import Window
 
@@ -13,6 +15,7 @@ from nochebeat.ui.window import Window
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_ID)
+    set_language(str(QSettings(APP_ID, APP_ID).value("language", "auto")))
     app.setDesktopFileName(APP_ID)  # une la ventana con su acceso directo
     app.setWindowIcon(QIcon(str(ICON_FILE)))
     app.setStyle("Fusion")  # mismo aspecto en cualquier escritorio

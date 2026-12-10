@@ -4,6 +4,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from nochebeat.core.text import wrappable
+from nochebeat.i18n import tr
 from nochebeat.ui.icons import icon, icon_button
 from nochebeat.ui.theme import glow
 
@@ -15,11 +16,11 @@ class NowPlaying(QWidget):
     def __init__(self):
         super().__init__()
         self.artwork = QPixmap()  # carátula original
-        self.cover = QLabel("Sin carátula")
+        self.cover = QLabel(tr("Sin carátula"))
         self.cover.setAlignment(Qt.AlignCenter)
         self.title = QLabel("NocheBeat")
         self.title.setObjectName("song")
-        self.artist = QLabel("Abre una carpeta para empezar")
+        self.artist = QLabel(tr("Abre una carpeta para empezar"))
         self.artist.setObjectName("muted")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 0)
@@ -29,9 +30,9 @@ class NowPlaying(QWidget):
             label.setWordWrap(True)
             label.setTextFormat(Qt.PlainText)
             layout.addWidget(label)
-        self.heart = icon_button("heart", "Añadir a favoritos (Ctrl+D)",
+        self.heart = icon_button("heart", tr("Añadir a favoritos (Ctrl+D)"),
                                  self.favorite.emit, size=40, kind="flat")
-        self.add_button = icon_button("plus", "Añadir a una lista", self.add.emit,
+        self.add_button = icon_button("plus", tr("Añadir a una lista"), self.add.emit,
                                       size=40, kind="flat")
         buttons = QHBoxLayout()
         buttons.addStretch()
@@ -53,7 +54,8 @@ class NowPlaying(QWidget):
         glow(self.cover, color, 40)
 
     def show_favorite(self, on, accent):
-        text = "Quitar de favoritos (Ctrl+D)" if on else "Añadir a favoritos (Ctrl+D)"
+        text = (tr("Quitar de favoritos (Ctrl+D)") if on
+                else tr("Añadir a favoritos (Ctrl+D)"))
         self.heart.setIcon(icon("heart_on", accent) if on else icon("heart"))
         self.heart.setToolTip(text)
         self.heart.setAccessibleName(text)
@@ -62,7 +64,7 @@ class NowPlaying(QWidget):
         self.heart.setEnabled(True)
         self.add_button.setEnabled(True)
         self.title.setText(wrappable(song["title"]))
-        self.artist.setText(wrappable(song["artist"] or "Artista desconocido"))
+        self.artist.setText(wrappable(song["artist"] or tr("Artista desconocido")))
         self.artwork = QPixmap()
         if cover_data:
             self.artwork.loadFromData(cover_data)
@@ -70,7 +72,7 @@ class NowPlaying(QWidget):
 
     def show_cover(self):
         if self.artwork.isNull():
-            self.cover.setText("Sin carátula")
+            self.cover.setText(tr("Sin carátula"))
         else:
             self.cover.setPixmap(self.artwork.scaled(
                 self.cover.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))

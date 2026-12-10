@@ -2,13 +2,15 @@
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import QButtonGroup, QFrame, QLabel, QPushButton, QVBoxLayout
 
+from nochebeat.i18n import N_, tr
 from nochebeat.ui.icons import icon
 from nochebeat.ui.theme import glow
 
-SECTIONS = [("songs", "Canciones", "songs"), ("albums", "Álbumes", "album"),
-            ("folders", "Carpetas", "folder"), ("favorites", "Favoritos", "heart"),
-            ("playlists", "Listas", "playlists"), ("queue", "Cola", "queue_page"), ("lyrics", "Letra", "lyrics"),
-            ("equalizer", "Ecualizador", "eq"), ("settings", "Ajustes", "settings")]
+SECTIONS = [("songs", N_("Canciones"), "songs"), ("albums", N_("Álbumes"), "album"),
+            ("folders", N_("Carpetas"), "folder"), ("favorites", N_("Favoritos"), "heart"),
+            ("playlists", N_("Listas"), "playlists"), ("queue", N_("Cola"), "queue_page"),
+            ("lyrics", N_("Letra"), "lyrics"), ("equalizer", N_("Ecualizador"), "eq"),
+            ("settings", N_("Ajustes"), "settings")]
 
 
 class Sidebar(QFrame):
@@ -26,6 +28,7 @@ class Sidebar(QFrame):
         self.buttons = {}
         group = QButtonGroup(self)
         for key, text, picture in SECTIONS:
+            text = tr(text)
             button = QPushButton()
             button.setObjectName("nav")
             button.setCheckable(True)

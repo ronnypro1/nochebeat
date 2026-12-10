@@ -36,6 +36,7 @@ def main():
 Type=Application
 Name=NocheBeat
 Comment=Reproductor de música local
+Comment[en]=Local music player
 Exec={quoted(sys.executable)} {quoted(HERE / "run.py")}
 Icon=nochebeat
 Terminal=false

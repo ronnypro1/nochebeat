@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QProgr
 from nochebeat import __version__
 from nochebeat.config import APP_ID
 from nochebeat.core import updates
+from nochebeat.i18n import tr
 
 
 class Updater(QObject):
@@ -63,7 +64,7 @@ class UpdateBanner(QFrame):
         self.bar.setTextVisible(False)
         self.main = QPushButton()
         self.main.setAutoDefault(False)
-        self.later = QPushButton("Luego")
+        self.later = QPushButton(tr("Luego"))
         self.later.setAutoDefault(False)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(14, 8, 10, 8)
@@ -90,19 +91,20 @@ class UpdateBanner(QFrame):
         self.later.show()
         self.later.setEnabled(True)
         self.main.setEnabled(True)
-        self.text.setText(f"Hay una versión nueva: {release['version']} (tienes {__version__})")
+        self.text.setText(tr("Hay una versión nueva: {version} (tienes {current})",
+                             version=release["version"], current=__version__))
         if updates.install_kind() == "other":
-            self.main.setText("Cómo actualizar")
+            self.main.setText(tr("Cómo actualizar"))
             self.action(lambda: QDesktopServices.openUrl(QUrl(release["page"])))
         else:
-            self.main.setText("Actualizar")
+            self.main.setText(tr("Actualizar"))
             self.action(self.start)
         self.show()
 
     def start(self):
         self.main.setEnabled(False)
         self.later.setEnabled(False)
-        self.text.setText("Actualizando… no cierres la ventana.")
+        self.text.setText(tr("Actualizando… no cierres la ventana."))
         self.bar.show()
         self.bar.setRange(0, 0)
         self.updater.apply(self.release)
@@ -119,18 +121,19 @@ class UpdateBanner(QFrame):
         self.main.setEnabled(True)
         self.later.setEnabled(True)
         if ok:
-            self.text.setText(f"Listo: versión {self.release['version']}. Reinicia para usarla.")
-            self.main.setText("Reiniciar")
+            self.text.setText(tr("Listo: versión {version}. Reinicia para usarla.",
+                                 version=self.release["version"]))
+            self.main.setText(tr("Reiniciar"))
             self.action(restart)
-            self.later.setText("Más tarde")
+            self.later.setText(tr("Más tarde"))
         else:
-            self.text.setText(f"No se pudo actualizar. {message}".strip())
-            self.main.setText("Ver en GitHub")
+            self.text.setText(tr("No se pudo actualizar. {message}", message=message).strip())
+            self.main.setText(tr("Ver en GitHub"))
             self.action(lambda: QDesktopServices.openUrl(QUrl(self.release["page"])))
-            self.later.setText("Cerrar")
+            self.later.setText(tr("Cerrar"))
 
     def close_banner(self):
         if self.release:
             self.dismissed.emit(self.release["version"])
         self.hide()
-        self.later.setText("Luego")
+        self.later.setText(tr("Luego"))

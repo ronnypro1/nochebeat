@@ -8,6 +8,7 @@ from pathlib import Path
 
 import nochebeat
 from nochebeat import __version__
+from nochebeat.i18n import tr
 
 REPO = "ronnypro1/nochebeat"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -71,9 +72,9 @@ def _run(command, timeout=900):
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
     except FileNotFoundError:
-        return False, f"No se encontró «{command[0]}»."
+        return False, tr("No se encontró «{command}».", command=command[0])
     except subprocess.TimeoutExpired:
-        return False, "Tardó demasiado."
+        return False, tr("Tardó demasiado.")
     text = (done.stdout + done.stderr).strip()
     return done.returncode == 0, text.splitlines()[-1] if text else ""
 
@@ -82,7 +83,7 @@ def git_pull(folder):
     """Trae lo nuevo a la carpeta clonada, sin tocar cambios propios."""
     ok, message = _run(["git", "-C", str(folder), "pull", "--ff-only"], timeout=180)
     if not ok and not message:
-        message = "No se pudo actualizar con git."
+        message = tr("No se pudo actualizar con git.")
     return ok, message
 
 
@@ -115,13 +116,13 @@ def apply(release, cache_dir, progress):
         return git_pull(project_folder())
     if kind == "deb":
         if not release.get("deb"):
-            return False, "Esta versión no trae el paquete .deb."
+            return False, tr("Esta versión no trae el paquete .deb.")
         try:
             path = download(release["deb"], Path(cache_dir) / "nochebeat_all.deb", progress)
         except Exception as error:  # sin internet, disco lleno...
-            return False, f"No se pudo descargar: {error}"
+            return False, tr("No se pudo descargar: {error}", error=error)
         progress(-1)
         return install_deb(path)
     if kind == "pipx":
         return _run(["pipx", "install", "--force", f"git+https://github.com/{REPO}.git"])
-    return False, "Esta instalación no se puede actualizar desde aquí."
+    return False, tr("Esta instalación no se puede actualizar desde aquí.")

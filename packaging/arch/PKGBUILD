@@ -1,7 +1,7 @@
 # Maintainer: ronnypro1 <ronnypro1@users.noreply.github.com>
 # Uso (Arch, CachyOS, Manjaro):  cd packaging/arch && makepkg -si
 pkgname=nochebeat
-pkgver=0.6.3
+pkgver=0.7.0
 pkgrel=1
 pkgdesc="Reproductor de música local con diseño neón (PySide6 y mpv)"
 arch=('any')
@@ -28,6 +28,7 @@ package() {
 Type=Application
 Name=NocheBeat
 Comment=Reproductor de música local
+Comment[en]=Local music player
 Exec=nochebeat
 Icon=nochebeat
 Terminal=false

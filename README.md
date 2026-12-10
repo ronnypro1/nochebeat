@@ -1,5 +1,7 @@
 # NocheBeat
 
+🇪🇸 Español · 🇬🇧 [English](README.en.md)
+
 Reproductor de música local para Linux, hecho con Python, PySide6 y mpv.
 
 ![NocheBeat en acción](docs/demo.gif)
@@ -105,12 +107,14 @@ Tus favoritos, listas y ajustes se conservan al actualizar. Para ver qué versi�
 - Color de la interfaz según la carátula
 - Ajustes: 14 colores neón o uno propio, visualizador, columnas y lista compacta
 - MPRIS: control desde la barra del sistema y teclas multimedia
+- Español e inglés: *Ajustes → Idioma / Language* (Automático, Español o English). Al cambiarlo, la app ofrece reiniciar
 
 ## Estructura
 
     nochebeat/
       app.py          arranque
       config.py       valores comunes
+      i18n.py         idiomas (textos en español + traducción al inglés)
       core/           lógica sin interfaz: biblioteca, listas, audio
       ui/             ventana, paneles, tema e iconos
       integrations/   conexión con el sistema (MPRIS)

@@ -3,12 +3,13 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QSlider, QVBoxLayout
 
 from nochebeat.core.text import clock
+from nochebeat.i18n import N_, tr
 from nochebeat.ui.icons import icon, icon_button
 from nochebeat.ui.theme import ON_ACCENT, P, glow
 from nochebeat.ui.waveform import Waveform
 
-MODE_NAMES = {"off": "No repetir", "list": "Repetir lista",
-              "queue": "Repetir cola", "one": "Repetir canción"}
+MODE_NAMES = {"off": N_("No repetir"), "list": N_("Repetir lista"),
+              "queue": N_("Repetir cola"), "one": N_("Repetir canción")}
 
 
 class Controls(QFrame):
@@ -25,7 +26,7 @@ class Controls(QFrame):
         self.setObjectName("footer")
         self.shuffle_button = icon_button("shuffle", "", self.shuffle.emit, kind="flat")
         self.repeat_button = icon_button("list", "", self.repeat.emit, kind="flat")
-        self.play_button = icon_button("play", "Reproducir o pausar (Espacio)",
+        self.play_button = icon_button("play", tr("Reproducir o pausar (Espacio)"),
                                        self.toggle.emit, size=68, kind="play", icon_size=32)
         self.set_playing(False)
 
@@ -36,8 +37,8 @@ class Controls(QFrame):
         self.volume = QSlider(Qt.Horizontal)
         self.volume.setRange(0, 100)
         self.volume.setMaximumWidth(110)
-        self.volume.setToolTip("Volumen")
-        self.volume.setAccessibleName("Volumen")
+        self.volume.setToolTip(tr("Volumen"))
+        self.volume.setAccessibleName(tr("Volumen"))
         self.volume.valueChanged.connect(self.volume_changed.emit)
 
         seek_bar = QHBoxLayout()
@@ -48,9 +49,9 @@ class Controls(QFrame):
         buttons = QHBoxLayout()
         buttons.setSpacing(14)
         buttons.addWidget(self.shuffle_button)
-        buttons.addWidget(icon_button("prev", "Anterior (←)", self.previous.emit, size=52))
+        buttons.addWidget(icon_button("prev", tr("Anterior (←)"), self.previous.emit, size=52))
         buttons.addWidget(self.play_button)
-        buttons.addWidget(icon_button("next", "Siguiente (→)", self.next.emit, size=52))
+        buttons.addWidget(icon_button("next", tr("Siguiente (→)"), self.next.emit, size=52))
         buttons.addWidget(self.repeat_button)
 
         # Tres columnas iguales a los lados: los botones quedan centrados.
@@ -76,11 +77,11 @@ class Controls(QFrame):
 
     def show_mode(self, mode, accent):
         self.repeat_button.setIcon(icon(mode, P.muted if mode == "off" else accent))
-        self.repeat_button.setToolTip(MODE_NAMES[mode])
-        self.repeat_button.setAccessibleName(MODE_NAMES[mode])
+        self.repeat_button.setToolTip(tr(MODE_NAMES[mode]))
+        self.repeat_button.setAccessibleName(tr(MODE_NAMES[mode]))
 
     def show_shuffle(self, on, accent):
-        text = "Aleatorio activado" if on else "Aleatorio desactivado"
+        text = tr("Aleatorio activado") if on else tr("Aleatorio desactivado")
         self.shuffle_button.setIcon(icon("shuffle", accent if on else P.muted))
         self.shuffle_button.setToolTip(text)
         self.shuffle_button.setAccessibleName(text)

@@ -1,7 +1,9 @@
 """Filtro de ecualización de tres bandas para mpv."""
 
-BANDS = ["Graves", "Medios", "Agudos"]
-PRESETS = {"Plano": [0, 0, 0], "Más graves": [7, 0, 1], "Voces": [-2, 5, 2]}
+from nochebeat.i18n import N_
+
+BANDS = [N_("Graves"), N_("Medios"), N_("Agudos")]
+PRESETS = {N_("Plano"): [0, 0, 0], N_("Más graves"): [7, 0, 1], N_("Voces"): [-2, 5, 2]}
 
 
 def mpv_filter(gains):

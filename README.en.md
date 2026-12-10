@@ -1,0 +1,133 @@
+# NocheBeat
+
+🇪🇸 [Español](README.md) · 🇬🇧 English
+
+A local music player for Linux, built with Python, PySide6 and mpv.
+
+![NocheBeat in action](docs/demo.gif)
+
+| Songs | Playlists | Settings |
+| --- | --- | --- |
+| ![Songs](docs/canciones.png) | ![Playlists](docs/listas.png) | ![Settings](docs/ajustes.png) |
+
+<sub>The songs and covers in the images are made up, for demonstration only. The screenshots show the Spanish interface.</sub>
+
+## Install
+
+### Ubuntu, Debian, Linux Mint, Pop!_OS (.deb)
+
+Needs Ubuntu 24.04 or Debian 13 (or newer). Download the package from the
+[latest release](https://github.com/ronnypro1/nochebeat/releases/latest) and install it; `apt` adds whatever is missing:
+
+    curl -LO https://github.com/ronnypro1/nochebeat/releases/latest/download/nochebeat_all.deb
+    sudo apt install ./nochebeat_all.deb
+
+Then look for **NocheBeat** in the applications menu.
+
+### Arch, CachyOS, Manjaro
+
+    sudo pacman -S --needed pyside6 qt6-svg mpv python-mpv python-mutagen python-numpy ffmpeg python-gobject
+    git clone https://github.com/ronnypro1/nochebeat.git && cd nochebeat
+    python install.py
+
+Or as a package: `cd packaging/arch && makepkg -si`.
+
+### Fedora and other distributions
+
+Install `mpv` (with its library), `ffmpeg` and Python 3.10 or newer. On Fedora, `ffmpeg` comes from
+[RPM Fusion](https://rpmfusion.org). Then:
+
+    sudo dnf install pipx        # or your distro's package manager
+    pipx ensurepath
+    pipx install "git+https://github.com/ronnypro1/nochebeat.git"
+    nochebeat
+
+For control from the system bar (MPRIS), also install `PyGObject` with your distro's package manager
+(`python3-gobject` on Fedora).
+
+### From source
+
+    git clone https://github.com/ronnypro1/nochebeat.git && cd nochebeat
+    python run.py            # run
+    python install.py        # add to the applications menu
+
+## Update
+
+The fastest way depends on how you installed it:
+
+| Installation | Command |
+| --- | --- |
+| .deb (Ubuntu, Debian, Mint) | `curl -LO https://github.com/ronnypro1/nochebeat/releases/latest/download/nochebeat_all.deb && sudo apt install ./nochebeat_all.deb` |
+| From source (git) | `cd nochebeat && git pull` |
+| pipx | `pipx install --force "git+https://github.com/ronnypro1/nochebeat.git"` |
+| Arch package | `cd packaging/arch && makepkg -si` (after `git pull`) |
+
+### Update from inside the app (since 0.3.0)
+
+When it opens, NocheBeat checks GitHub. If there is a new version, a bar appears at the top with **Update**:
+
+- Source install (git): runs `git pull` for you.
+- .deb: downloads the package and installs it (it asks for your system password).
+- pipx: reinstalls the package.
+- Arch package or other: takes you to GitHub with the instructions.
+
+When it finishes, press **Restart** and you are done. You can turn off the automatic notice or check by hand in *Settings → Check for updates*.
+
+Your favorites, playlists and settings are kept when you update. To see which version you have: `python -c "import nochebeat; print(nochebeat.__version__)"`.
+
+## Uninstall
+
+    sudo apt remove nochebeat        # .deb
+    pipx uninstall nochebeat         # pipx
+    python install.py --remove       # removes the menu shortcut (from source)
+
+## Features
+
+- Open a music folder (subfolders included)
+- Neon design with the cover as background and a waveform progress bar
+- Search, shuffle and shortcuts: Space, ← →, Ctrl+F
+- Play, pause, previous, next, progress and volume
+- Repeat: off, list, queue or song
+- Queue: right-click a song, "Add to queue"
+- Favorites: heart under the cover, Ctrl+D or right-click
+- Playlists: create, rename, delete and add songs (+ button or right-click)
+- Favorites and playlists are saved in `~/.local/share/nochebeat/listas.json`
+- Embedded cover or `cover.jpg`
+- Synced lyrics: highlights the line that is playing and you can click a line to jump to it. It reads the lyrics from
+  the file (MP3, FLAC, Ogg/Opus, M4A) or from a `.lrc` file with the same name; if there are none, it can look
+  them up on [LRCLIB](https://lrclib.net) (optional, off by default)
+- Remembers the last song and the second where you left off
+- Sleep timer (15 minutes to 2 hours)
+- 48-bar visualizer with three shapes (bars, blocks, mirror) and four colors (gradient, your color, rainbow, by height), and three themes: neon (dark), black and light. All in Settings
+- Albums and Folders: grids with covers; open one to see its songs, which play in that order (Esc or "Back" goes back)
+- Delete a song from disk: right-click → "Delete from disk…". It asks for confirmation and moves the file to the trash, so it can be restored
+- List order: title, artist or recent
+- Visualizer that follows the audio
+- Bass, mids and treble equalizer
+- Interface color from the cover
+- Settings: 14 neon colors or your own, visualizer, columns and compact list
+- MPRIS: control from the system bar and media keys
+- Spanish and English: *Settings → Idioma / Language* (Automatic, Spanish or English). After changing it the app offers to restart
+
+## Structure
+
+    nochebeat/
+      app.py          startup
+      config.py       shared values
+      i18n.py         languages (Spanish base text + English translations)
+      core/           logic without interface: library, lists, audio
+      ui/             window, panels, theme and icons
+      integrations/   system connection (MPRIS)
+      assets/         icon
+    packaging/        .deb package and Arch PKGBUILD
+    docs/             README images
+    tests/            logic tests
+
+## Tests
+
+    python -m unittest discover -s tests -t .
+
+## License
+
+Copyright (C) 2026 ronnypro1. NocheBeat is free software: you can use, study, copy and improve it under the terms of the
+[GNU GPL v3](LICENSE). If you publish a modified version, it must keep the same license and its source code must be available.
