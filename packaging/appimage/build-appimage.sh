@@ -26,6 +26,25 @@ fetch() {  # fetch URL ARCHIVO
 fetch https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage "$TOOLS/linuxdeploy"
 fetch https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage "$TOOLS/appimagetool"
 
+echo "==> libmpv, ffmpeg y librerías de Qt del sistema"
+find_lib() { ldconfig -p | awk -v n="$1" '$1 == n && /x86-64/ {print $NF; exit}'; }
+LIBMPV=$(find_lib libmpv.so.2); [ -n "$LIBMPV" ] || LIBMPV=$(find_lib libmpv.so.1)
+[ -n "$LIBMPV" ] || { echo "No encuentro libmpv (instala libmpv2 o libmpv1)." >&2; exit 1; }
+FFMPEG=$(command -v ffmpeg) || { echo "Falta ffmpeg." >&2; exit 1; }
+EXTRA=""
+for so in libxcb-cursor.so.0 libxcb-icccm.so.4 libxcb-image.so.0 libxcb-keysyms.so.1 \
+          libxcb-randr.so.0 libxcb-render-util.so.0 libxcb-shape.so.0 libxcb-xkb.so.1 \
+          libxkbcommon-x11.so.0; do
+    path=$(find_lib "$so")
+    [ -n "$path" ] && EXTRA="$EXTRA --library $path" || echo "aviso: falta $so"
+done
+# Se hace ANTES de copiar Python y Qt: linuxdeploy revisa todo lo que hay en AppDir y
+# fallaría con librerías que a propósito se esperan del sistema (Tcl/Tk, Wayland...).
+# shellcheck disable=SC2086
+"$TOOLS/linuxdeploy" --appdir "$APPDIR" --library "$LIBMPV" --executable "$FFMPEG" $EXTRA
+# python-mpv busca "libmpv"; dejamos un nombre fijo para AppRun
+ls "$APPDIR"/usr/lib/libmpv.so*
+
 echo "==> Python portátil"
 uv python install 3.12
 PYBIN=$(uv python find 3.12)
@@ -47,6 +66,10 @@ rm -rf "$PYLIB/test" "$PYLIB/idlelib" "$PYLIB/tkinter" "$PYLIB/turtledemo" "$PYL
        "$PYLIB"/config-* "$APPDIR/usr/include" "$APPDIR/usr/share/man" \
        "$APPDIR"/usr/lib/tcl* "$APPDIR"/usr/lib/tk* "$APPDIR"/usr/lib/itcl* \
        "$APPDIR"/usr/lib/libtcl* "$APPDIR"/usr/lib/libtk* "$APPDIR"/usr/lib/pkgconfig
+for name in _tkinter _dbm _gdbm _curses _curses_panel _sqlite3 readline nis ossaudiodev \
+            spwd _crypt "xxlimited*" "_test*" _ctypes_test _xxtestfuzz; do
+    rm -f "$PYLIB"/lib-dynload/$name.cpython-*.so
+done
 rm -rf "$SITE"/pip* "$SITE"/setuptools* "$SITE"/pkg_resources "$SITE"/wheel*
 QT="$SITE/PySide6"
 rm -rf "$QT/examples" "$QT/include" "$QT/typesystems" "$QT/glue" "$QT/scripts" \
@@ -60,23 +83,6 @@ rm -f "$QT"/designer "$QT"/pyside6-* "$QT"/lupdate "$QT"/lrelease "$QT"/uic "$QT
       "$QT"/qmllint "$QT"/qmlformat "$QT"/qmlls "$QT"/assistant "$QT"/svgtoqml "$QT"/balsam* \
       "$QT"/qsb "$QT"/qmltyperegistrar "$QT"/qmlimportscanner "$QT"/lconvert "$QT"/linguist
 find "$APPDIR" -name "__pycache__" -type d -prune -exec rm -rf {} +
-
-echo "==> libmpv, ffmpeg y librerías de Qt del sistema"
-find_lib() { ldconfig -p | awk -v n="$1" '$1 == n && /x86-64/ {print $NF; exit}'; }
-LIBMPV=$(find_lib libmpv.so.2); [ -n "$LIBMPV" ] || LIBMPV=$(find_lib libmpv.so.1)
-[ -n "$LIBMPV" ] || { echo "No encuentro libmpv (instala libmpv2 o libmpv1)." >&2; exit 1; }
-FFMPEG=$(command -v ffmpeg) || { echo "Falta ffmpeg." >&2; exit 1; }
-EXTRA=""
-for so in libxcb-cursor.so.0 libxcb-icccm.so.4 libxcb-image.so.0 libxcb-keysyms.so.1 \
-          libxcb-randr.so.0 libxcb-render-util.so.0 libxcb-shape.so.0 libxcb-xkb.so.1 \
-          libxkbcommon-x11.so.0; do
-    path=$(find_lib "$so")
-    [ -n "$path" ] && EXTRA="$EXTRA --library $path" || echo "aviso: falta $so"
-done
-# shellcheck disable=SC2086
-"$TOOLS/linuxdeploy" --appdir "$APPDIR" --library "$LIBMPV" --executable "$FFMPEG" $EXTRA
-# python-mpv busca "libmpv"; dejamos un nombre fijo para AppRun
-ls "$APPDIR"/usr/lib/libmpv.so*
 
 echo "==> Acceso directo, icono y arranque"
 install -Dm644 "$ROOT/nochebeat/assets/nochebeat.svg" "$APPDIR/$ID.svg" 2>/dev/null \
