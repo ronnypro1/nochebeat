@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=NocheBeat
+Comment=Reproductor de música local
+Comment[en]=Local music player
+Exec=nochebeat
+Icon=io.github.ronnypro1.NocheBeat
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=música;reproductor;letras;
+Keywords[en]=music;player;lyrics;
+StartupWMClass=nochebeat

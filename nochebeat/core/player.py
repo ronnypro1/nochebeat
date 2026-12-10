@@ -1,5 +1,14 @@
 """Motor de audio basado en mpv."""
-import mpv
+import ctypes.util
+import os
+
+# El AppImage trae su propia libmpv y avisa dónde está con esta variable.
+_BUNDLED = os.environ.get("NOCHEBEAT_LIBMPV")
+if _BUNDLED:
+    _find_library = ctypes.util.find_library
+    ctypes.util.find_library = lambda name: _BUNDLED if name == "mpv" else _find_library(name)
+
+import mpv  # noqa: E402
 
 
 class AudioPlayer:

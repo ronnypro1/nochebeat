@@ -223,6 +223,10 @@ EN = {
         "NocheBeat will close and open again to use the chosen language.",
     "Reiniciar": "Restart",
     "Más tarde": "Later",
+    "Idioma guardado": "Language saved",
+    "Cierra NocheBeat y ábrela de nuevo para usar el idioma elegido.":
+        "Close NocheBeat and open it again to use the chosen language.",
+    "Esta versión no trae el AppImage.": "This version has no AppImage.",
     # Actualizaciones
     "Hay una versión nueva: {version} (tienes {current})":
         "There is a new version: {version} (you have {current})",

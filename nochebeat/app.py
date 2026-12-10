@@ -1,5 +1,6 @@
 """Arranque de la aplicación."""
 import locale
+import os
 import sys
 
 from PySide6.QtCore import QSettings
@@ -16,7 +17,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_ID)
     set_language(str(QSettings(APP_ID, APP_ID).value("language", "auto")))
-    app.setDesktopFileName(APP_ID)  # une la ventana con su acceso directo
+    app.setDesktopFileName(os.environ.get("FLATPAK_ID", APP_ID))  # une la ventana con su acceso directo
     app.setWindowIcon(QIcon(str(ICON_FILE)))
     app.setStyle("Fusion")  # mismo aspecto en cualquier escritorio
     app.setStyleSheet(style(ACCENT))
