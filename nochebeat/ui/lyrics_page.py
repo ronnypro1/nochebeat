@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QLabel, QListWidget, QListWidg
                                QVBoxLayout, QWidget)
 
 from nochebeat.core import lyrics as lyrics_core
+from nochebeat.i18n import tr
 from nochebeat.ui.theme import P
 
 
@@ -30,7 +31,7 @@ class LyricsPage(QWidget):
         self.lyrics = lyrics_core.Lyrics([])
         self.current = -1
         self.color = "#ff4fd8"
-        heading = QLabel("Letra")
+        heading = QLabel(tr("Letra"))
         heading.setObjectName("heading")
         self.status = QLabel("")
         self.status.setObjectName("muted")
@@ -48,7 +49,7 @@ class LyricsPage(QWidget):
         layout.addWidget(heading)
         layout.addWidget(self.status)
         layout.addWidget(self.list, 1)
-        self.message("Reproduce una canción para ver su letra.")
+        self.message(tr("Reproduce una canción para ver su letra."))
 
     def message(self, text):
         self.lyrics = lyrics_core.Lyrics([])
@@ -57,7 +58,7 @@ class LyricsPage(QWidget):
         self.status.setText(text)
 
     def loading(self):
-        self.message("Buscando la letra…")
+        self.message(tr("Buscando la letra…"))
 
     def show_lyrics(self, found):
         self.lyrics = found
@@ -67,7 +68,8 @@ class LyricsPage(QWidget):
             item = QListWidgetItem(text or "♪")
             item.setTextAlignment(Qt.AlignCenter)
             self.list.addItem(item)
-        self.status.setText("" if found.synced else "Esta letra no trae tiempos: no se mueve sola.")
+        self.status.setText("" if found.synced
+                            else tr("Esta letra no trae tiempos: no se mueve sola."))
         self.paint()
 
     def paint(self):

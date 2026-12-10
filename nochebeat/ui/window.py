@@ -15,6 +15,7 @@ from nochebeat.core.library import read_cover, scan_folder, sort_songs
 from nochebeat.core.lists import Lists
 from nochebeat.core.player import AudioPlayer
 from nochebeat.core.playlist import MODES, Playlist
+from nochebeat.i18n import N_, tr
 from nochebeat.integrations import create_mpris
 from nochebeat.ui import background
 from nochebeat.ui.browse_pages import GroupPage
@@ -35,7 +36,7 @@ from nochebeat.ui.theme import set_mode, style
 from nochebeat.ui.visualizer import Visualizer
 
 
-SORTS = [("title", "Título"), ("artist", "Artista"), ("recent", "Recientes")]
+SORTS = [("title", N_("Título")), ("artist", N_("Artista")), ("recent", N_("Recientes"))]
 
 
 class Window(ListActions, QWidget):
@@ -90,8 +91,8 @@ class Window(ListActions, QWidget):
         self.favorites_page = FavoritesPage()
         self.playlists_page = PlaylistsPage(self.lists)
         self.playlists_page.selected.connect(self.refresh_lists)
-        self.albums_page = GroupPage("Álbumes", "No hay canciones con álbum en esta carpeta.")
-        self.folders_page = GroupPage("Carpetas", "Abre una carpeta con música para verla aquí.")
+        self.albums_page = GroupPage(tr("Álbumes"), tr("No hay canciones con álbum en esta carpeta."))
+        self.folders_page = GroupPage(tr("Carpetas"), tr("Abre una carpeta con música para verla aquí."))
         for page in (self.albums_page, self.folders_page):
             page.changed.connect(self.refresh_lists)
         self.views = (self.list_view, self.favorites_page.view, self.playlists_page.view,
@@ -104,30 +105,30 @@ class Window(ListActions, QWidget):
         self.queue_view.chosen.connect(self.play_queued)
 
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Buscar canción o artista  (Ctrl+F)")
-        self.search.setAccessibleName("Buscar")
+        self.search.setPlaceholderText(tr("Buscar canción o artista  (Ctrl+F)"))
+        self.search.setAccessibleName(tr("Buscar"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.list_view.filter)
         self.search.returnPressed.connect(self.play_first_found)
 
         self.sort_box = RoundCombo()
         for _, text in SORTS:
-            self.sort_box.addItem(text)
+            self.sort_box.addItem(tr(text))
         saved_sort = self.settings.value("sort", "title")
         self.sort_box.setCurrentIndex(next((i for i, (key, _) in enumerate(SORTS)
                                             if key == saved_sort), 0))
-        self.sort_box.setToolTip("Ordenar por")
-        self.sort_box.setAccessibleName("Ordenar por")
+        self.sort_box.setToolTip(tr("Ordenar por"))
+        self.sort_box.setAccessibleName(tr("Ordenar por"))
         self.sort_box.currentIndexChanged.connect(self.change_sort)
 
         search_bar = QHBoxLayout()
         search_bar.addWidget(self.search, 1)
         search_bar.addWidget(self.sort_box)
-        search_bar.addWidget(icon_button("folder", "Abrir carpeta", self.choose_folder, size=40))
+        search_bar.addWidget(icon_button("folder", tr("Abrir carpeta"), self.choose_folder, size=40))
         songs_page = self.page(search_bar, self.list_view)
-        queue_title = QLabel("Cola de reproducción")
+        queue_title = QLabel(tr("Cola de reproducción"))
         queue_title.setObjectName("heading")
-        hint = QLabel("Clic derecho en una canción para añadirla.")
+        hint = QLabel(tr("Clic derecho en una canción para añadirla."))
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         queue_page = self.page(queue_title, hint, self.queue_view)
@@ -267,7 +268,7 @@ class Window(ListActions, QWidget):
         return self.playlist.mode
 
     def choose_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, "Carpeta de música")
+        folder = QFileDialog.getExistingDirectory(self, tr("Carpeta de música"))
         if folder:
             self.load_folder(folder)
 
@@ -281,8 +282,8 @@ class Window(ListActions, QWidget):
         self.refresh_lists()
         if not self.current:
             self.now_playing.artist.setText(
-                "Doble clic en una canción" if self.library
-                else "Abre una carpeta para empezar")
+                tr("Doble clic en una canción") if self.library
+                else tr("Abre una carpeta para empezar"))
         self.settings.setValue("folder", folder)
 
     def enqueue(self, song):
@@ -348,17 +349,19 @@ class Window(ListActions, QWidget):
     # Actualizaciones
 
     def check_updates_now(self):
-        self.preferences.show_update_status("Buscando…")
+        self.preferences.show_update_status(tr("Buscando…"))
         self.updater.check(manual=True)
 
     def update_checked(self, release, error, manual):
         if manual:
             if error:
-                self.preferences.show_update_status("No se pudo comprobar. ¿Hay internet?")
+                self.preferences.show_update_status(tr("No se pudo comprobar. ¿Hay internet?"))
             elif release:
-                self.preferences.show_update_status(f"Hay una versión nueva: {release['version']}")
+                self.preferences.show_update_status(
+                    tr("Hay una versión nueva: {version}", version=release["version"]))
             else:
-                self.preferences.show_update_status(f"Ya tienes la última versión ({__version__})")
+                self.preferences.show_update_status(
+                    tr("Ya tienes la última versión ({version})", version=__version__))
         if release and (manual or release["version"] != self.settings.value("dismissed_update", "")):
             self.banner.show_found(release)
 
@@ -374,14 +377,14 @@ class Window(ListActions, QWidget):
             self.online.fetch(song, Path(cache) / APP_ID / "lyrics")
         else:
             self.lyrics_page.message(
-                "Esta canción no trae letra. Activa «Buscar letras en internet» en Ajustes.")
+                tr("Esta canción no trae letra. Activa «Buscar letras en internet» en Ajustes."))
 
     def lyrics_ready(self, path, found):
         if self.current and self.current["path"] == path:
             if found:
                 self.lyrics_page.show_lyrics(found)
             else:
-                self.lyrics_page.message("No se encontró la letra de esta canción.")
+                self.lyrics_page.message(tr("No se encontró la letra de esta canción."))
 
     def seek_seconds(self, seconds):
         if self.current:
@@ -402,7 +405,8 @@ class Window(ListActions, QWidget):
             self.controls.set_playing(False)
             self.preferences.clear_sleep()
         else:
-            self.preferences.show_sleep(f"Se pausará en {int(left // 60) + 1} min")
+            self.preferences.show_sleep(
+                tr("Se pausará en {minutes} min", minutes=int(left // 60) + 1))
 
     def play_at(self, index):
         """Reproduce la canción número `index` de la lista general."""

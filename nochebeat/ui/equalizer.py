@@ -3,6 +3,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QSlider, QWidget
 
 from nochebeat.core.audio_filter import BANDS, PRESETS
+from nochebeat.i18n import tr
 
 
 class Equalizer(QWidget):
@@ -16,23 +17,23 @@ class Equalizer(QWidget):
             slider = QSlider(Qt.Horizontal)
             slider.setRange(-12, 12)
             slider.setValue(gain)
-            slider.setAccessibleName(name)
+            slider.setAccessibleName(tr(name))
             value = QLabel()
             value.setMinimumWidth(56)
             slider.valueChanged.connect(self.update_gains)
-            grid.addWidget(QLabel(name), row, 0)
+            grid.addWidget(QLabel(tr(name)), row, 0)
             grid.addWidget(slider, row, 1)
             grid.addWidget(value, row, 2)
             self.sliders.append(slider)
             self.values.append(value)
         presets = QHBoxLayout()
         for name, preset in PRESETS.items():
-            button = QPushButton(name)
+            button = QPushButton(tr(name))
             button.setAutoDefault(False)
             button.clicked.connect(lambda _=False, p=preset: self.apply(p))
             presets.addWidget(button)
         grid.addLayout(presets, len(BANDS) + 1, 0, 1, 3)
-        heading = QLabel("Ecualizador")
+        heading = QLabel(tr("Ecualizador"))
         heading.setObjectName("heading")
         grid.addWidget(heading, 0, 0, 1, 3)
         grid.setRowStretch(len(BANDS) + 2, 1)

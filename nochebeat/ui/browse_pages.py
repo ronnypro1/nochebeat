@@ -3,6 +3,7 @@ from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
+from nochebeat.i18n import tr
 from nochebeat.ui.library_pages import label
 from nochebeat.ui.song_list import SongList, thumbnail
 
@@ -38,7 +39,7 @@ class GroupPage(QWidget):
         layout.addWidget(self.hint)
         layout.addWidget(self.grid, 1)
 
-        self.back = QPushButton("←  Volver")
+        self.back = QPushButton(tr("←  Volver"))
         self.back.setCursor(Qt.PointingHandCursor)
         self.back.clicked.connect(lambda _=False: self.close_group())
         self.name = label("", "heading")
@@ -71,7 +72,7 @@ class GroupPage(QWidget):
             count = len(group["songs"])
             sub = group.get("subtitle") or ""
             text = f'{group["name"]}\n{sub + " · " if sub else ""}{count} ' \
-                   f'{"canción" if count == 1 else "canciones"}'
+                   f'{tr("canción") if count == 1 else tr("canciones")}'
             item = QListWidgetItem(text)
             item.setData(Qt.UserRole, group["key"])
             item.setTextAlignment(Qt.AlignHCenter | Qt.AlignTop)

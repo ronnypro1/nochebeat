@@ -2,9 +2,12 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
+from nochebeat.i18n import tr
+
 
 class ConfirmDialog(QDialog):
-    def __init__(self, parent, title, detail, text, ok="Aceptar", danger=False, cancel=True):
+    def __init__(self, parent, title, detail, text, ok=None, danger=False, cancel=True,
+                 cancel_text=None):
         super().__init__(parent)
         self.setModal(True)
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
@@ -28,8 +31,8 @@ class ConfirmDialog(QDialog):
         note.setTextFormat(Qt.PlainText)
         body.append(note)
 
-        self.cancel_button = QPushButton("Cancelar")
-        self.ok_button = QPushButton(ok)
+        self.cancel_button = QPushButton(cancel_text or tr("Cancelar"))
+        self.ok_button = QPushButton(ok or tr("Aceptar"))
         self.ok_button.setObjectName("danger" if danger else "accent")
         for button in (self.cancel_button, self.ok_button):
             button.setAutoDefault(False)

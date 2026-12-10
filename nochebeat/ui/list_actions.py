@@ -10,6 +10,7 @@ from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QDialog
 
 from nochebeat.core.library import albums_of, folders_of, read_song
+from nochebeat.i18n import tr
 from nochebeat.ui.confirm import ConfirmDialog
 from nochebeat.ui.popups import RoundMenu
 
@@ -126,44 +127,44 @@ class ListActions:
             action.triggered.connect(lambda _=False, n=name: self.add_to_list(n, path))
         if self.lists.names():
             menu.addSeparator()
-        menu.addAction("Nueva lista…").triggered.connect(
+        menu.addAction(tr("Nueva lista…")).triggered.connect(
             lambda _=False: self.new_list_with(path))
 
     def song_menu(self, view, index):
         song = view.songs[index]
         menu = RoundMenu(self)
         if view is not self.queue_view:
-            menu.addAction("Añadir a la cola").triggered.connect(
+            menu.addAction(tr("Añadir a la cola")).triggered.connect(
                 lambda _=False: self.enqueue(song))
-        favorite = ("Quitar de favoritos" if self.lists.is_favorite(song["path"])
-                    else "Añadir a favoritos")
+        favorite = (tr("Quitar de favoritos") if self.lists.is_favorite(song["path"])
+                    else tr("Añadir a favoritos"))
         menu.addAction(favorite).triggered.connect(lambda _=False: self.toggle_favorite(song))
-        self.fill_list_menu(menu.addMenu("Añadir a lista"), song)
+        self.fill_list_menu(menu.addMenu(tr("Añadir a lista")), song)
         if view is self.playlists_page.view:
             name = self.playlists_page.current
-            menu.addAction("Quitar de esta lista").triggered.connect(
+            menu.addAction(tr("Quitar de esta lista")).triggered.connect(
                 lambda _=False: self.remove_from_list(name, song["path"]))
         if view is not self.queue_view:
             menu.addSeparator()
-            menu.addAction("Eliminar del disco…").triggered.connect(
+            menu.addAction(tr("Eliminar del disco…")).triggered.connect(
                 lambda _=False: self.ask_delete(song))
         return menu
 
     def ask_delete(self, song):
         """Pide confirmar y manda el archivo a la papelera (se puede recuperar)."""
         box = ConfirmDialog(
-            self, "¿Eliminar esta canción?",
+            self, tr("¿Eliminar esta canción?"),
             song["title"] + (f' — {song["artist"]}' if song["artist"] else ""),
-            "El archivo se enviará a la papelera. Podrás recuperarlo desde allí.",
-            ok="Eliminar", danger=True)
+            tr("El archivo se enviará a la papelera. Podrás recuperarlo desde allí."),
+            ok=tr("Eliminar"), danger=True)
         if box.exec() == QDialog.Accepted:
             self.delete_song(song)
 
     def delete_song(self, song):
         path = song["path"]
         if not QFile.moveToTrash(path):
-            ConfirmDialog(self, "No se pudo eliminar",
-                          "", "No hay permiso para borrar el archivo o tu sistema no tiene papelera.",
+            ConfirmDialog(self, tr("No se pudo eliminar"), "",
+                          tr("No hay permiso para borrar el archivo o tu sistema no tiene papelera."),
                           cancel=False).exec()
             return
         playing = bool(self.current) and self.current["path"] == path
@@ -190,7 +191,7 @@ class ListActions:
                 self.player.pause = True
                 self.controls.set_playing(False)
                 self.now_playing.title.setText("NocheBeat")
-                self.now_playing.artist.setText("Canción eliminada")
+                self.now_playing.artist.setText(tr("Canción eliminada"))
 
     def show_song_menu(self, view, index, point):
         self.song_menu(view, index).exec(point)

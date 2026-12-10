@@ -27,11 +27,13 @@ cat > "$ROOT/usr/share/applications/nochebeat.desktop" <<'DESKTOP'
 Type=Application
 Name=NocheBeat
 Comment=Reproductor de música local
+Comment[en]=Local music player
 Exec=nochebeat
 Icon=nochebeat
 Terminal=false
 Categories=AudioVideo;Audio;Player;
 Keywords=música;reproductor;letras;
+Keywords[en]=music;player;lyrics;
 StartupWMClass=nochebeat
 DESKTOP
 

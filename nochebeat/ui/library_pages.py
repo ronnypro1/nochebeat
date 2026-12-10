@@ -2,6 +2,7 @@
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
+from nochebeat.i18n import tr
 from nochebeat.ui.icons import icon_button
 from nochebeat.ui.popups import RoundMenu
 from nochebeat.ui.song_list import SongList
@@ -20,7 +21,7 @@ class FavoritesPage(QWidget):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(label("Favoritos", "heading"))
+        layout.addWidget(label(tr("Favoritos"), "heading"))
         self.hint = label("", "muted", wrap=True)
         layout.addWidget(self.hint)
         self.view = SongList()
@@ -28,7 +29,7 @@ class FavoritesPage(QWidget):
 
     def show_songs(self, songs):
         self.view.show_songs(songs)
-        self.hint.setText("" if songs else "Pulsa el corazón de una canción para guardarla aquí.")
+        self.hint.setText("" if songs else tr("Pulsa el corazón de una canción para guardarla aquí."))
         self.hint.setVisible(not songs)
 
 
@@ -52,19 +53,19 @@ class PlaylistsPage(QWidget):
         self.waiting = None  # canción para añadir a la lista que se está creando
 
         self.picker = QPushButton()
-        self.picker.setAccessibleName("Elegir lista")
+        self.picker.setAccessibleName(tr("Elegir lista"))
         self.picker.setCursor(Qt.PointingHandCursor)
         self.picker.clicked.connect(lambda _=False: self.choose())
-        self.rename_button = icon_button("pencil", "Cambiar nombre", self.ask_rename, size=40)
-        self.delete_button = icon_button("trash", "Borrar lista", self.ask_delete, size=40)
+        self.rename_button = icon_button("pencil", tr("Cambiar nombre"), self.ask_rename, size=40)
+        self.delete_button = icon_button("trash", tr("Borrar lista"), self.ask_delete, size=40)
         bar = QHBoxLayout()
         bar.addWidget(self.picker, 1)
-        bar.addWidget(icon_button("plus", "Nueva lista", self.ask_new, size=40))
+        bar.addWidget(icon_button("plus", tr("Nueva lista"), self.ask_new, size=40))
         bar.addWidget(self.rename_button)
         bar.addWidget(self.delete_button)
 
         self.name = NameInput()
-        self.name.setAccessibleName("Nombre de la lista")
+        self.name.setAccessibleName(tr("Nombre de la lista"))
         self.name.setMaxLength(60)
         self.name.returnPressed.connect(self.accept_name)
         self.name.hide()
@@ -77,7 +78,7 @@ class PlaylistsPage(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(label("Listas de reproducción", "heading"))
+        layout.addWidget(label(tr("Listas de reproducción"), "heading"))
         layout.addLayout(bar)
         layout.addWidget(self.name)
         layout.addWidget(self.hint)
@@ -86,7 +87,7 @@ class PlaylistsPage(QWidget):
     def show_songs(self, songs):
         self.view.show_songs(songs)
         exists = self.current is not None
-        title = self.current.replace("&", "&&") if exists else "Sin listas"
+        title = self.current.replace("&", "&&") if exists else tr("Sin listas")
         self.picker.setText(title + "  ▾")
         self.picker.setEnabled(exists)
         self.rename_button.setEnabled(exists)
@@ -96,9 +97,9 @@ class PlaylistsPage(QWidget):
     def show_hint(self):
         self.confirm.stop()
         if self.current is None:
-            text = "Pulsa + para crear tu primera lista."
+            text = tr("Pulsa + para crear tu primera lista.")
         elif not self.view.songs:
-            text = "Lista vacía. En Canciones, haz clic derecho sobre una y elige «Añadir a lista»."
+            text = tr("Lista vacía. En Canciones, haz clic derecho sobre una y elige «Añadir a lista».")
         else:
             text = ""
         self.hint.setText(text)
@@ -124,7 +125,7 @@ class PlaylistsPage(QWidget):
 
     def ask_name(self, renaming, text):
         self.renaming = renaming
-        self.name.setPlaceholderText("Escribe el nombre y pulsa Enter (Esc cancela)")
+        self.name.setPlaceholderText(tr("Escribe el nombre y pulsa Enter (Esc cancela)"))
         self.name.setText(text)
         self.name.show()
         self.name.setFocus()
@@ -139,7 +140,7 @@ class PlaylistsPage(QWidget):
                 else self.lists.create(name))
         if not done:
             if name:
-                self.hint.setText("Ya existe una lista con ese nombre.")
+                self.hint.setText(tr("Ya existe una lista con ese nombre."))
                 self.hint.show()
             return
         if not self.renaming and self.waiting:
@@ -159,8 +160,8 @@ class PlaylistsPage(QWidget):
     def ask_delete(self):
         """Pide un segundo clic para no borrar por accidente."""
         if not self.confirm.isActive():
-            self.hint.setText(f"Pulsa otra vez la papelera para borrar «{self.current}». "
-                              "Las canciones no se borran del disco.")
+            self.hint.setText(tr("Pulsa otra vez la papelera para borrar «{name}». "
+                                 "Las canciones no se borran del disco.", name=self.current))
             self.hint.show()
             self.confirm.start(4000)
             return

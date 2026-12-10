@@ -1,41 +1,44 @@
 """Página de ajustes y sus valores guardados."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QCheckBox, QColorDialog, QGridLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QColorDialog, QDialog, QGridLayout, QLabel,
                                QPushButton, QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT
+from nochebeat.i18n import N_, language, resolve, tr
+from nochebeat.ui.confirm import ConfirmDialog
 from nochebeat.ui.popups import RoundCombo
 from nochebeat.ui.theme import P
+from nochebeat.ui.updater import restart
 
 SWATCHES = {
-    "Magenta": ACCENT, "Rosa": "#ff3d8b", "Rojo": "#ff4d5e", "Naranja": "#ff8a3d",
-    "Ámbar": "#ffc86b", "Amarillo": "#ffe94d", "Lima": "#b8ff3d",
-    "Verde": "#7ee2ac", "Turquesa": "#2ef2d0", "Cian": "#4cc9e8", "Azul": "#5b8cff",
-    "Índigo": "#8174ff", "Violeta": "#b06bff", "Hielo": "#dbe9ff",
+    N_("Magenta"): ACCENT, N_("Rosa"): "#ff3d8b", N_("Rojo"): "#ff4d5e", N_("Naranja"): "#ff8a3d",
+    N_("Ámbar"): "#ffc86b", N_("Amarillo"): "#ffe94d", N_("Lima"): "#b8ff3d",
+    N_("Verde"): "#7ee2ac", N_("Turquesa"): "#2ef2d0", N_("Cian"): "#4cc9e8", N_("Azul"): "#5b8cff",
+    N_("Índigo"): "#8174ff", N_("Violeta"): "#b06bff", N_("Hielo"): "#dbe9ff",
 }
 COLUMNS = 7  # círculos por fila
 SWITCHES = {
-    "cover_color": ("Color según la carátula", True),
-    "background": ("Fondo con la carátula", True),
-    "visualizer": ("Mostrar visualizador", True),
-    "artist": ("Mostrar columna Artista", True),
-    "time": ("Mostrar columna Tiempo", True),
-    "compact": ("Lista compacta", False),
-    "online_lyrics": ("Buscar letras en internet", False),
-    "check_updates": ("Avisar de versiones nuevas", True),
+    "cover_color": (N_("Color según la carátula"), True),
+    "background": (N_("Fondo con la carátula"), True),
+    "visualizer": (N_("Mostrar visualizador"), True),
+    "artist": (N_("Mostrar columna Artista"), True),
+    "time": (N_("Mostrar columna Tiempo"), True),
+    "compact": (N_("Lista compacta"), False),
+    "online_lyrics": (N_("Buscar letras en internet"), False),
+    "check_updates": (N_("Avisar de versiones nuevas"), True),
 }
-SHAPES = [("Barras finas", "bars"), ("Bloques", "blocks"), ("Espejo", "mirror")]
-VISUAL_COLORS = [("Degradado", "gradient"), ("Mi color", "solid"), ("Arcoíris", "rainbow"),
-                 ("Por altura", "height")]
-BACKGROUNDS = [("Neón (oscuro)", "neon"), ("Negro", "black"), ("Claro", "light")]
+SHAPES = [(N_("Barras finas"), "bars"), (N_("Bloques"), "blocks"), (N_("Espejo"), "mirror")]
+VISUAL_COLORS = [(N_("Degradado"), "gradient"), (N_("Mi color"), "solid"), (N_("Arcoíris"), "rainbow"),
+                 (N_("Por altura"), "height")]
+BACKGROUNDS = [(N_("Neón (oscuro)"), "neon"), (N_("Negro"), "black"), (N_("Claro"), "light")]
 CHOICES = {  # clave guardada -> (título, opciones)
-    "visual_shape": ("Forma del visualizador", SHAPES),
-    "visual_color": ("Color del visualizador", VISUAL_COLORS),
-    "background_mode": ("Tema", BACKGROUNDS),
+    "visual_shape": (N_("Forma del visualizador"), SHAPES),
+    "visual_color": (N_("Color del visualizador"), VISUAL_COLORS),
+    "background_mode": (N_("Tema"), BACKGROUNDS),
 }
-SLEEP_CHOICES = [("Apagado", 0), ("15 minutos", 15), ("30 minutos", 30), ("45 minutos", 45),
-                 ("1 hora", 60), ("1 hora y media", 90), ("2 horas", 120)]
+SLEEP_CHOICES = [(N_("Apagado"), 0), (N_("15 minutos"), 15), (N_("30 minutos"), 30), (N_("45 minutos"), 45),
+                 (N_("1 hora"), 60), (N_("1 hora y media"), 90), (N_("2 horas"), 120)]
 
 
 class Preferences(QWidget):
@@ -47,34 +50,43 @@ class Preferences(QWidget):
         super().__init__(parent)
         self.settings = settings
         layout = QVBoxLayout(self)
-        heading = QLabel("Ajustes")
+        heading = QLabel(tr("Ajustes"))
         heading.setObjectName("heading")
         layout.addWidget(heading)
+        layout.addWidget(QLabel(tr("Idioma / Language")))
+        self.language_box = RoundCombo()
+        for name, value in ((tr("Automático"), "auto"), (tr("Español"), "es"),
+                            (tr("English"), "en")):
+            self.language_box.addItem(name, value)
+        saved_language = str(settings.value("language", "auto"))
+        self.language_box.setCurrentIndex(max(self.language_box.findData(saved_language), 0))
+        self.language_box.currentIndexChanged.connect(lambda _=0: self.change_language())
+        layout.addWidget(self.language_box, 0, Qt.AlignLeft)
         self.boxes = {}
         for key, (text, default) in SWITCHES.items():
-            box = QCheckBox(text)
+            box = QCheckBox(tr(text))
             box.setChecked(settings.value(key, default, type=bool))
             box.toggled.connect(lambda on, k=key: self.save(k, on))
             layout.addWidget(box)
             self.boxes[key] = box
             if key == "online_lyrics":
-                note = QLabel("Para las canciones sin letra. Envía el título y el artista a lrclib.net.")
+                note = QLabel(tr("Para las canciones sin letra. Envía el título y el artista a lrclib.net."))
                 note.setObjectName("muted")
                 note.setWordWrap(True)
                 layout.addWidget(note)
         self.combos = {}
         for key, (text, options) in CHOICES.items():
-            layout.addWidget(QLabel(text))
+            layout.addWidget(QLabel(tr(text)))
             combo = RoundCombo()
             for name, value in options:
-                combo.addItem(name, value)
+                combo.addItem(tr(name), value)
             saved = str(settings.value(key, options[0][1]))
             combo.setCurrentIndex(max(combo.findData(saved), 0))
             combo.currentIndexChanged.connect(
                 lambda _=0, k=key, c=combo: self.save(k, c.currentData()))
             layout.addWidget(combo, 0, Qt.AlignLeft)
             self.combos[key] = combo
-        layout.addWidget(QLabel("Color fijo"))
+        layout.addWidget(QLabel(tr("Color fijo")))
         grid = QGridLayout()
         grid.setSpacing(8)
         self.dots = {}
@@ -83,12 +95,12 @@ class Preferences(QWidget):
             grid.addWidget(self.dots[name], i // COLUMNS, i % COLUMNS)
         grid.setColumnStretch(COLUMNS, 1)  # los círculos quedan juntos
         layout.addLayout(grid)
-        other = QPushButton("Otro color…")
+        other = QPushButton(tr("Otro color…"))
         other.setAutoDefault(False)
         other.clicked.connect(lambda _=False: self.custom())
         layout.addWidget(other, 0, Qt.AlignLeft)
         self.mark_color()
-        self.check_button = QPushButton("Buscar actualizaciones")
+        self.check_button = QPushButton(tr("Buscar actualizaciones"))
         self.check_button.setAutoDefault(False)
         self.check_button.clicked.connect(lambda _=False: self.check_now.emit())
         layout.addWidget(self.check_button, 0, Qt.AlignLeft)
@@ -96,18 +108,18 @@ class Preferences(QWidget):
         self.update_note.setObjectName("muted")
         self.update_note.setWordWrap(True)
         layout.addWidget(self.update_note)
-        layout.addWidget(QLabel("Temporizador para dormir"))
+        layout.addWidget(QLabel(tr("Temporizador para dormir")))
         self.sleep_box = RoundCombo()
         for text, minutes in SLEEP_CHOICES:
-            self.sleep_box.addItem(text, minutes)
+            self.sleep_box.addItem(tr(text), minutes)
         self.sleep_box.currentIndexChanged.connect(
             lambda _=0: self.sleep.emit(self.sleep_box.currentData()))
         layout.addWidget(self.sleep_box, 0, Qt.AlignLeft)
         self.sleep_note = QLabel("")
         self.sleep_note.setObjectName("muted")
         layout.addWidget(self.sleep_note)
-        hint = QLabel("Atajos: Espacio pausa, ← → cambian de canción, Ctrl+F busca, "
-                      "Ctrl+D marca favorita.")
+        hint = QLabel(tr("Atajos: Espacio pausa, ← → cambian de canción, Ctrl+F busca, "
+                         "Ctrl+D marca favorita."))
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -117,8 +129,8 @@ class Preferences(QWidget):
         button = QPushButton()
         button.setFixedSize(32, 32)
         button.setCursor(Qt.PointingHandCursor)
-        button.setToolTip(name)
-        button.setAccessibleName(f"Color {name}")
+        button.setToolTip(tr(name))
+        button.setAccessibleName(tr("Color {name}", name=tr(name)))
         button.clicked.connect(lambda _=False, c=color: self.pick(c))
         return button
 
@@ -170,7 +182,20 @@ class Preferences(QWidget):
         else:
             self.changed.emit()
 
+    def change_language(self):
+        """Guarda el idioma y ofrece reiniciar para usarlo."""
+        choice = self.language_box.currentData()
+        self.settings.setValue("language", choice)
+        if resolve(choice) == language():
+            return  # ya se está usando ese idioma
+        box = ConfirmDialog(
+            self.window(), tr("Reiniciar para cambiar el idioma"), "",
+            tr("NocheBeat se cerrará y se abrirá de nuevo para usar el idioma elegido."),
+            ok=tr("Reiniciar"), cancel_text=tr("Más tarde"))
+        if box.exec() == QDialog.Accepted:
+            restart()
+
     def custom(self):
-        color = QColorDialog.getColor(QColor(self.color()), self, "Color de acento")
+        color = QColorDialog.getColor(QColor(self.color()), self, tr("Color de acento"))
         if color.isValid():
             self.pick(color.name())

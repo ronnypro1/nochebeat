@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QHeaderView, QTreeWidget, QTreeWidgetItem
 
 from nochebeat.core.library import read_cover
 from nochebeat.core.text import clock
+from nochebeat.i18n import tr
 
 _thumbnails = {}  # ruta -> miniatura ya preparada
 
@@ -32,7 +33,7 @@ class SongList(QTreeWidget):
         super().__init__()
         self.songs, self.pending, self.filter_text = [], 0, ""
         self.narrow, self.show_artist = False, True
-        self.setHeaderLabels(["Título", "Artista", "Tiempo"])
+        self.setHeaderLabels([tr("Título"), tr("Artista"), tr("Tiempo")])
         self.setRootIsDecorated(False)
         self.header().setSectionResizeMode(0, QHeaderView.Stretch)
         self.header().setSectionResizeMode(1, QHeaderView.Stretch)

@@ -4,6 +4,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from nochebeat.core.spectrum import peaks
+from nochebeat.i18n import tr
 from nochebeat.ui.theme import P
 
 BARS = 140
@@ -17,7 +18,7 @@ class Waveform(QWidget):
         self.setFixedHeight(34)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setCursor(Qt.PointingHandCursor)
-        self.setAccessibleName("Progreso de la canción")
+        self.setAccessibleName(tr("Progreso de la canción"))
         self.color = QColor("#ff4fd8")
         self.heights = peaks([], BARS)
         self.fraction = 0.0
