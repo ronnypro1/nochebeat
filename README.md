@@ -178,6 +178,14 @@ Windows: *Configuración → Aplicaciones → NocheBeat → Desinstalar* (la ver
 
     python -m unittest discover -s tests -t .
 
+## Code signing policy
+
+Firma de código gratuita de [SignPath.io](https://signpath.io), con certificado de [SignPath Foundation](https://signpath.org).
+
+- Los instaladores de Windows todavía no están firmados. Se firmarán cuando SignPath Foundation apruebe el proyecto.
+- **Autor, revisor y aprobador:** [ronnypro1](https://github.com/ronnypro1). Cada versión firmada se construye en GitHub Actions desde este código y se aprueba a mano.
+- **Privacidad:** NocheBeat no recopila ni envía datos personales. Solo consulta GitHub para saber si hay una versión nueva.
+
 ## Licencia
 
 Copyright (C) 2026 ronnypro1. NocheBeat es software libre: puedes usarlo, estudiarlo, copiarlo y mejorarlo
