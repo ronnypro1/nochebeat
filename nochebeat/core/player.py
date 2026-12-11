@@ -1,12 +1,19 @@
 """Motor de audio basado en mpv."""
 import ctypes.util
 import os
+import sys
+
+from nochebeat.core.runtime import bundle_dir
 
 # El AppImage trae su propia libmpv y avisa dónde está con esta variable.
 _BUNDLED = os.environ.get("NOCHEBEAT_LIBMPV")
 if _BUNDLED:
     _find_library = ctypes.util.find_library
     ctypes.util.find_library = lambda name: _BUNDLED if name == "mpv" else _find_library(name)
+
+if sys.platform == "win32" and bundle_dir():
+    # El .exe trae libmpv-2.dll en su propia carpeta; python-mpv la busca en el PATH.
+    os.environ["PATH"] = bundle_dir() + os.pathsep + os.environ.get("PATH", "")
 
 import mpv  # noqa: E402
 

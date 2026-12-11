@@ -4,6 +4,7 @@ from PySide6.QtCore import QProcess, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter
 from PySide6.QtWidgets import QWidget
 
+from nochebeat.core.runtime import ffmpeg_program
 from nochebeat.core.spectrum import BARS, RATE, levels
 from nochebeat.ui.theme import P
 
@@ -43,7 +44,7 @@ class Visualizer(QWidget):
         process.readyReadStandardOutput.connect(lambda: self.receive(process))
         process.finished.connect(lambda *_: self.loaded(process))
         self.process = process
-        process.start("ffmpeg", ["-v", "quiet", "-nostdin", "-i", path, "-vn",
+        process.start(ffmpeg_program(), ["-v", "quiet", "-nostdin", "-i", path, "-vn",
                                  "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"])
 
     def receive(self, process):

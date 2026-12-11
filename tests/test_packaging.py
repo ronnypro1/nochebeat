@@ -122,3 +122,61 @@ class TrashTests(unittest.TestCase):
             self.assertEqual((trash / "files" / "a.mp3").read_text(), "uno")
             self.assertEqual((trash / "files" / "a.1.mp3").read_text(), "dos")
             self.assertTrue((trash / "info" / "a.1.mp3.trashinfo").exists())
+
+
+class WindowsTest(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parent.parent / "packaging" / "windows"
+
+    def test_release_has_windows_installer(self):
+        data = {"tag_name": "v1.0.0", "assets": [
+            {"name": "NocheBeat-Windows-portable.zip", "browser_download_url": "https://x/zip"},
+            {"name": "NocheBeat-Setup.exe", "browser_download_url": "https://x/setup"},
+        ]}
+        self.assertEqual(updates.release_from(data)["windows"], "https://x/setup")
+        self.assertIsNone(updates.release_from({"tag_name": "v1"})["windows"])
+
+    def test_install_kind_in_windows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            exe = Path(folder) / "NocheBeat.exe"
+            exe.write_bytes(b"x")
+            env = {k: v for k, v in os.environ.items() if k != "APPIMAGE"}
+            with mock.patch.dict(os.environ, env, clear=True), \
+                    mock.patch.object(updates, "frozen", return_value=True), \
+                    mock.patch.object(updates.sys, "platform", "win32"), \
+                    mock.patch.object(updates.sys, "executable", str(exe)):
+                self.assertEqual(updates.install_kind(), "portable")
+                (Path(folder) / "unins000.exe").write_bytes(b"x")
+                self.assertEqual(updates.install_kind(), "windows")
+
+    def test_download_installer_remembers_the_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "origen.exe"
+            source.write_bytes(b"instalador")
+            cache = Path(folder) / "cache"
+            ok, _ = updates.download_installer({"windows": source.as_uri()}, cache, lambda v: None)
+            self.assertTrue(ok)
+            self.assertEqual(Path(updates.pending_installer()).read_bytes(), b"instalador")
+            ok, message = updates.download_installer({"windows": None}, cache, lambda v: None)
+            self.assertFalse(ok)
+            self.assertTrue(message)
+
+    def test_ffmpeg_program(self):
+        from nochebeat.core import runtime
+        with mock.patch.dict(os.environ, {"NOCHEBEAT_FFMPEG": "/x/ffmpeg"}):
+            self.assertEqual(runtime.ffmpeg_program(), "/x/ffmpeg")
+        env = {k: v for k, v in os.environ.items() if k != "NOCHEBEAT_FFMPEG"}
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(runtime.sys, "frozen", True, create=True), \
+                mock.patch.object(runtime.sys, "_MEIPASS", folder, create=True), \
+                mock.patch.object(runtime.sys, "platform", "win32"):
+            self.assertEqual(runtime.ffmpeg_program(), "ffmpeg")  # aún no hay ffmpeg.exe
+            (Path(folder) / "ffmpeg.exe").write_bytes(b"x")
+            self.assertEqual(runtime.ffmpeg_program(), str(Path(folder) / "ffmpeg.exe"))
+
+    def test_windows_files_exist(self):
+        for name in ("nochebeat.iss", "nochebeat.ico", "build.py", "requirements.txt", "THIRD-PARTY.txt"):
+            self.assertTrue((self.ROOT / name).exists(), name)
+        script = (self.ROOT / "nochebeat.iss").read_text()
+        self.assertIn("B6D575E0-FBB5-4A8B-9649-26B007A73517", script)
+        self.assertIn("OutputBaseFilename=NocheBeat-Setup", script)  # el actualizador busca *-Setup.exe
