@@ -20,8 +20,19 @@
     </ul>
   </description>
   <launchable type="desktop-id">io.github.ronnypro1.NocheBeat.desktop</launchable>
-  <url type="homepage">https://github.com/ronnypro1/nochebeat</url>
+  <url type="homepage">https://darkangelbots.dev/nochebeat/</url>
+  <url type="vcs-browser">https://github.com/ronnypro1/nochebeat</url>
   <url type="bugtracker">https://github.com/ronnypro1/nochebeat/issues</url>
+  <keywords>
+    <keyword>music</keyword>
+    <keyword>player</keyword>
+    <keyword>lyrics</keyword>
+    <keyword>visualizer</keyword>
+    <keyword>equalizer</keyword>
+  </keywords>
+  <branding>
+    <color type="primary" scheme_preference="dark">#ff4fd8</color>
+  </branding>
   <categories>
     <category>AudioVideo</category>
     <category>Audio</category>
@@ -37,16 +48,27 @@
   <screenshots>
     <screenshot type="default">
       <image>https://raw.githubusercontent.com/ronnypro1/nochebeat/main/docs/canciones.png</image>
+      <caption>Your library with covers, search and sorting</caption>
+      <caption xml:lang="es">Tu biblioteca con carátulas, buscador y orden</caption>
     </screenshot>
     <screenshot>
       <image>https://raw.githubusercontent.com/ronnypro1/nochebeat/main/docs/listas.png</image>
+      <caption>Favorites, playlists and queue</caption>
+      <caption xml:lang="es">Favoritos, listas de reproducción y cola</caption>
     </screenshot>
     <screenshot>
       <image>https://raw.githubusercontent.com/ronnypro1/nochebeat/main/docs/ajustes.png</image>
+      <caption>Visualizer shape and color, theme and sleep timer</caption>
+      <caption xml:lang="es">Forma y color del visualizador, tema y temporizador</caption>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.9.1" date="2026-12-11">
+      <description>
+        <p>Store listing improvements. No changes to the app itself.</p>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-12-11"/>
     <release version="0.8.0" date="2026-12-10"/>
     <release version="0.7.0" date="2026-12-09"/>
