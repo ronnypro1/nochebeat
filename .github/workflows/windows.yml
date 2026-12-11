@@ -1,0 +1,90 @@
+name: Windows
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    # Experimental hasta que se confirme que arma bien: un fallo aquí no frena el resto.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Dependencias
+        shell: bash
+        run: pip install -r packaging/windows/requirements.txt
+      - name: Bajar libmpv y ffmpeg
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/windows/deps/tmp
+          cd build/windows/deps/tmp
+          gh release download -R shinchiro/mpv-winbuild-cmake --pattern "mpv-dev-x86_64-2*.7z"
+          7z x mpv-dev-x86_64-*.7z -ompv -y > /dev/null
+          dll=$(find mpv -iname "*mpv*.dll" | head -1)
+          echo "libmpv: $dll"
+          cp "$dll" ../libmpv-2.dll
+          gh release download latest -R BtbN/FFmpeg-Builds --pattern "ffmpeg-master-latest-win64-gpl.zip"
+          7z e ffmpeg-master-latest-win64-gpl.zip "*ffmpeg.exe" -r -y -offmpeg > /dev/null
+          cp ffmpeg/ffmpeg.exe ../ffmpeg.exe
+          ls -la ..
+      - name: Inno Setup
+        shell: bash
+        run: |
+          if ! command -v iscc >/dev/null && [ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
+            choco install innosetup -y --no-progress
+          fi
+      - name: Construir (.exe, zip portable e instalador)
+        run: python packaging/windows/build.py --deps build/windows/deps
+      - name: Probar el programa portable (ventana sin pantalla, mpv y ffmpeg)
+        shell: pwsh
+        run: |
+          $exe = "build\windows\dist\NocheBeat\NocheBeat.exe"
+          $log = "$PWD\selftest-portable.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest", $log -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host "Se colgó"; $hung = $true }
+          if (Test-Path $log) { Get-Content $log }
+          if ($hung -or $p.ExitCode -ne 0) { throw "La prueba falló" }
+      - name: Probar el instalador (instalar en silencio y abrir lo instalado)
+        shell: pwsh
+        run: |
+          $dir = "$PWD\instalado"
+          Start-Process -FilePath "dist\NocheBeat-Setup.exe" `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$dir" -Wait
+          Stop-Process -Name NocheBeat -Force -ErrorAction SilentlyContinue  # el instalador lo abre solo
+          if (-not (Test-Path "$dir\unins000.exe")) { throw "No se instaló: falta unins000.exe" }
+          $log = "$PWD\selftest-instalado.txt"
+          $p = Start-Process -FilePath "$dir\NocheBeat.exe" -ArgumentList "--selftest", $log -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host "Se colgó"; $hung = $true }
+          if (Test-Path $log) { Get-Content $log }
+          if ($hung -or $p.ExitCode -ne 0) { throw "La prueba del programa instalado falló" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nochebeat-windows
+          path: |
+            dist/NocheBeat-Setup.exe
+            dist/NocheBeat-Windows-portable.zip
+      - name: Subir a Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # espera a que el job "deb" (workflow Linux) cree la Release
+          for i in $(seq 1 90); do
+            gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break
+            sleep 20
+          done
+          gh release upload "$GITHUB_REF_NAME" dist/NocheBeat-Setup.exe dist/NocheBeat-Windows-portable.zip --clobber

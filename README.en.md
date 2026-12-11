@@ -2,8 +2,9 @@
 
 🇪🇸 [Español](README.md) · 🇬🇧 English
 
-A local music player for Linux, built with Python, PySide6 and mpv.
+A local music player for Linux and Windows, built with Python, PySide6 and mpv.
 
+[![Download Windows](https://img.shields.io/badge/Download-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ronnypro1/nochebeat/releases/latest/download/NocheBeat-Setup.exe)
 [![Download .deb](https://img.shields.io/badge/Download-.deb-A81D33?style=for-the-badge&logo=debian&logoColor=white)](https://github.com/ronnypro1/nochebeat/releases/latest/download/nochebeat_all.deb)
 [![Download AppImage](https://img.shields.io/badge/Download-AppImage-2D7DD2?style=for-the-badge&logo=appimage&logoColor=white)](https://github.com/ronnypro1/nochebeat/releases/latest/download/NocheBeat-x86_64.AppImage)
 [![Download Flatpak](https://img.shields.io/badge/Download-Flatpak-4A90D9?style=for-the-badge&logo=flatpak&logoColor=white)](https://github.com/ronnypro1/nochebeat/releases/latest/download/NocheBeat.flatpak)
@@ -19,6 +20,18 @@ A local music player for Linux, built with Python, PySide6 and mpv.
 <sub>The songs and covers in the images are made up, for demonstration only. The screenshots show the Spanish interface.</sub>
 
 ## Install
+
+### Windows 10 and 11 (64-bit)
+
+Download [`NocheBeat-Setup.exe`](https://github.com/ronnypro1/nochebeat/releases/latest/download/NocheBeat-Setup.exe), open it and follow the steps. It does not ask for
+administrator rights and includes everything it needs (Python, Qt, mpv and ffmpeg).
+
+The installer is not digitally signed yet, so Windows may show "Windows protected your PC". That is normal for
+new programs: click **More info** and then **Run anyway**.
+
+There is also a **portable** version: download [`NocheBeat-Windows-portable.zip`](https://github.com/ronnypro1/nochebeat/releases/latest/download/NocheBeat-Windows-portable.zip),
+unzip it and open `NocheBeat.exe`, no installation needed. Limits of this version: it does not respond to media
+keys yet and does not show controls in the Windows volume panel (MPRIS is Linux only).
 
 ### Ubuntu, Debian, Linux Mint, Pop!_OS (.deb)
 
@@ -87,6 +100,8 @@ The fastest way depends on how you installed it:
 
 | Installation | Command |
 | --- | --- |
+| Windows (installer) | From the app ("Update" bar), or download the new `NocheBeat-Setup.exe` and open it |
+| Windows (portable) | Download the new zip and replace the folder |
 | AppImage | From the app ("Update" bar), or download the new file |
 | Flatpak | Install the new `NocheBeat.flatpak` over the old one |
 | .deb (Ubuntu, Debian, Mint) | `curl -LO https://github.com/ronnypro1/nochebeat/releases/latest/download/nochebeat_all.deb && sudo apt install ./nochebeat_all.deb` |
@@ -102,6 +117,7 @@ When it opens, NocheBeat checks GitHub. If there is a new version, a bar appears
 - .deb: downloads the package and installs it (it asks for your system password).
 - pipx: reinstalls the package.
 - AppImage: downloads the new file and replaces the current one.
+- Windows (installer): downloads the new installer and, when you press **Restart**, it installs by itself and opens the app. The portable version takes you to GitHub.
 - Flatpak, Arch package or other: takes you to GitHub with the instructions.
 
 When it finishes, press **Restart** and you are done. You can turn off the automatic notice or check by hand in *Settings → Check for updates*.
@@ -109,6 +125,8 @@ When it finishes, press **Restart** and you are done. You can turn off the autom
 Your favorites, playlists and settings are kept when you update. To see which version you have: `python -c "import nochebeat; print(nochebeat.__version__)"`.
 
 ## Uninstall
+
+Windows: *Settings → Apps → NocheBeat → Uninstall* (the portable version is deleted with its folder).
 
     sudo apt remove nochebeat        # .deb
     pipx uninstall nochebeat         # pipx
@@ -152,7 +170,7 @@ Your favorites, playlists and settings are kept when you update. To see which ve
       ui/             window, panels, theme and icons
       integrations/   system connection (MPRIS)
       assets/         icon
-    packaging/        .deb, AppImage, Flatpak and Arch PKGBUILD
+    packaging/        .deb, AppImage, Flatpak, Windows installer and Arch PKGBUILD
     docs/             README images
     tests/            logic tests
 

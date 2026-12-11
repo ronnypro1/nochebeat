@@ -45,6 +45,9 @@ def restart():
     kind = updates.install_kind()
     if kind == "appimage":
         program, args = updates.appimage_path(), []
+    elif kind == "windows" and updates.pending_installer():
+        # el instalador cierra y vuelve a abrir NocheBeat cuando termina
+        program, args = updates.pending_installer(), list(updates.SETUP_FLAGS)
     elif kind == "deb":
         program, args = "nochebeat", []
     else:
@@ -100,7 +103,7 @@ class UpdateBanner(QFrame):
         self.main.setEnabled(True)
         self.text.setText(tr("Hay una versión nueva: {version} (tienes {current})",
                              version=release["version"], current=updates.version_label()))
-        if updates.install_kind() in ("other", "flatpak"):
+        if updates.install_kind() in ("other", "flatpak", "portable"):
             self.main.setText(tr("Cómo actualizar"))
             self.action(lambda: QDesktopServices.openUrl(QUrl(release["page"])))
         else:

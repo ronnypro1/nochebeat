@@ -1,0 +1,10 @@
+NocheBeat para Windows incluye programas de terceros, todos libres:
+
+- mpv (libmpv), GPL-2.0-or-later: https://mpv.io  ·  compilación de https://github.com/shinchiro/mpv-winbuild-cmake
+- FFmpeg, GPL-2.0-or-later: https://ffmpeg.org  ·  compilación de https://github.com/BtbN/FFmpeg-Builds
+- Qt 6 y PySide6, LGPL-3.0: https://www.qt.io  ·  https://doc.qt.io/qtforpython-6/
+- Python, PSF: https://www.python.org
+- numpy (BSD) y mutagen (GPL-2.0-or-later)
+
+El código de NocheBeat (GPL-3.0-only) está en https://github.com/ronnypro1/nochebeat
+El código fuente de mpv y FFmpeg está en los enlaces de arriba.

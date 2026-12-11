@@ -14,6 +14,13 @@ _language = "es"
 def system_language():
     """Idioma del sistema: 'es' si empieza con es, y 'en' en cualquier otro caso."""
     import os
+    import sys
+    if sys.platform == "win32":  # allí no hay LANG; Qt sabe el idioma de Windows
+        try:
+            from PySide6.QtCore import QLocale
+            return "es" if QLocale.system().name().lower().startswith("es") else "en"
+        except ImportError:
+            pass
     name = ""
     for key in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
         name = os.environ.get(key, "")
@@ -227,6 +234,7 @@ EN = {
     "Cierra NocheBeat y ábrela de nuevo para usar el idioma elegido.":
         "Close NocheBeat and open it again to use the chosen language.",
     "Esta versión no trae el AppImage.": "This version has no AppImage.",
+    "Esta versión no trae el instalador de Windows.": "This version has no Windows installer.",
     # Actualizaciones
     "Hay una versión nueva: {version} (tienes {current})":
         "There is a new version: {version} (you have {current})",

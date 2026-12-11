@@ -14,6 +14,13 @@ from nochebeat.ui.window import Window
 
 
 def main():
+    if sys.platform == "win32":  # para que la barra de tareas agrupe la ventana con su icono
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "io.github.ronnypro1.NocheBeat")
+        except (AttributeError, OSError):
+            pass
     app = QApplication(sys.argv)
     app.setApplicationName(APP_ID)
     set_language(str(QSettings(APP_ID, APP_ID).value("language", "auto")))

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import nochebeat
 from nochebeat import __version__
+from nochebeat.core.runtime import frozen
 from nochebeat.i18n import tr
 
 REPO = "ronnypro1/nochebeat"
@@ -29,18 +30,22 @@ def is_newer(new, current=__version__):
 
 
 def release_from(data):
-    """Lo que interesa de la respuesta de GitHub: versión, página, el .deb y el AppImage."""
+    """Lo que interesa de la respuesta de GitHub: versión, página y los instaladores."""
     assets = [a for a in data.get("assets", []) if str(a.get("name", "")).endswith(".deb")]
     named = [a for a in assets if a["name"] == "nochebeat_all.deb"]
     pick = (named or assets or [None])[0]
     images = [a for a in data.get("assets", [])
               if str(a.get("name", "")).endswith(".AppImage")]
     image = images[0] if images else None
+    setups = [a for a in data.get("assets", [])
+              if str(a.get("name", "")).endswith("-Setup.exe")]
+    setup = setups[0] if setups else None
     return {
         "version": str(data.get("tag_name", "")).lstrip("v"),
         "page": data.get("html_url") or PAGE,
         "deb": pick["browser_download_url"] if pick else None,
         "appimage": image["browser_download_url"] if image else None,
+        "windows": setup["browser_download_url"] if setup else None,
     }
 
 
@@ -72,11 +77,15 @@ def in_flatpak():
 
 
 def install_kind():
-    """'appimage', 'flatpak', 'git' (carpeta clonada), 'deb', 'pipx' u 'other' (Arch, pip...)."""
+    """'appimage', 'flatpak', 'windows' (instalador), 'portable' (zip de Windows), 'git'
+    (carpeta clonada), 'deb', 'pipx' u 'other' (Arch, pip...)."""
     if appimage_path():
         return "appimage"
     if in_flatpak():
         return "flatpak"
+    if frozen() and sys.platform == "win32":
+        # el instalador deja unins000.exe junto al programa; el zip portable no
+        return "windows" if (Path(sys.executable).parent / "unins000.exe").exists() else "portable"
     folder = project_folder()
     if (folder / ".git").exists():
         return "git"
@@ -87,7 +96,8 @@ def install_kind():
     return "other"
 
 
-KIND_NAMES = {"appimage": "AppImage", "flatpak": "Flatpak", "deb": ".deb", "pipx": "pipx", "git": "git"}
+KIND_NAMES = {"appimage": "AppImage", "flatpak": "Flatpak", "windows": "Windows", "portable": "Portable",
+              "deb": ".deb", "pipx": "pipx", "git": "git"}
 
 
 def version_label():
@@ -155,6 +165,28 @@ def update_appimage(release, progress):
     return True, ""
 
 
+SETUP_FLAGS = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
+_installer = None
+
+
+def pending_installer():
+    """El instalador de Windows ya descargado, listo para abrirse al reiniciar."""
+    return _installer
+
+
+def download_installer(release, cache_dir, progress):
+    """Baja NocheBeat-Setup.exe; se ejecuta después, al cerrar la app (Windows no deja
+    reemplazar un programa que está abierto)."""
+    global _installer
+    if not release.get("windows"):
+        return False, tr("Esta versión no trae el instalador de Windows.")
+    try:
+        _installer = str(download(release["windows"], Path(cache_dir) / "NocheBeat-Setup.exe", progress))
+    except Exception as error:  # sin internet, disco lleno...
+        return False, tr("No se pudo descargar: {error}", error=error)
+    return True, ""
+
+
 def apply(release, cache_dir, progress):
     """Actualiza según cómo se instaló. Devuelve (ok, mensaje)."""
     kind = install_kind()
@@ -172,6 +204,8 @@ def apply(release, cache_dir, progress):
         return install_deb(path)
     if kind == "appimage":
         return update_appimage(release, progress)
+    if kind == "windows":
+        return download_installer(release, cache_dir, progress)
     if kind == "pipx":
         return _run(["pipx", "install", "--force", f"git+https://github.com/{REPO}.git"])
     return False, tr("Esta instalación no se puede actualizar desde aquí.")
