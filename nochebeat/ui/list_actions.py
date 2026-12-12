@@ -97,12 +97,19 @@ class ListActions:
         self.folders_page.show_groups(folders_of(self.library))
 
     def show_favorite(self):
-        on = bool(self.current) and self.lists.is_favorite(self.current["path"])
+        if self.current and self.current.get("radio"):
+            on = self.radio_book.is_favorite(self.current["station"]["id"])
+        else:
+            on = bool(self.current) and self.lists.is_favorite(self.current["path"])
         self.now_playing.show_favorite(on, self.accent)
 
     def toggle_favorite(self, song=None):
         song = song or self.current
-        if song:
+        if song and song.get("radio"):
+            self.radio_book.toggle(song["station"])
+            self.radio_page.refresh()
+            self.show_favorite()
+        elif song:
             self.lists.toggle_favorite(song["path"])
             self.refresh_lists()
 

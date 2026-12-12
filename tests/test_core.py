@@ -281,3 +281,81 @@ class GroupTest(unittest.TestCase):
             self.assertEqual(lists.favorites, [])
             self.assertEqual(lists.playlists["Mi lista"], ["/y.mp3"])
             self.assertEqual(Lists(Path(folder) / "l.json").playlists["Mi lista"], ["/y.mp3"])
+
+
+class RadioTest(unittest.TestCase):
+    SAMPLE = ('[{"stationuuid":"a1","name":"Radio Uno","url_resolved":"http://x.com/s",'
+              '"favicon":"http://x.com/i.png","homepage":"http://x.com","country":"Ecuador",'
+              '"tags":"pop,rock,jazz"},'
+              '{"stationuuid":"a2","name":"radio uno","url_resolved":"http://y.com/s"},'
+              '{"stationuuid":"a3","name":"Sin enlace","url_resolved":""},'
+              '{"stationuuid":"a4","name":"Dos","url":"https://z.com/s","favicon":"nada"}]')
+
+    def test_parse_skips_broken_and_repeated(self):
+        from nochebeat.core import radio
+        stations = radio.parse(self.SAMPLE)
+        self.assertEqual([s["name"] for s in stations], ["Radio Uno", "Dos"])
+        self.assertEqual(stations[0]["tags"], "pop, rock")
+        self.assertEqual(stations[1]["icon"], "")
+
+    def test_search_path(self):
+        from nochebeat.core import radio
+        path = radio.search_path("a b", "EC", "hip hop")
+        self.assertIn("name=a+b", path)
+        self.assertIn("countrycode=EC", path)
+        self.assertIn("tagExact=true&tag=hip+hop", path)
+        self.assertNotIn("countrycode", radio.search_path())
+
+    def test_find_without_connection(self):
+        from nochebeat.core import radio
+        self.assertIsNone(radio.find(fetch=lambda path: None))
+        self.assertIsNone(radio.find(fetch=lambda path: "no es json"))
+        self.assertEqual(len(radio.find(fetch=lambda path: self.SAMPLE)), 2)
+
+    def test_logo_candidates(self):
+        from nochebeat.core import radio
+        station = radio.parse(self.SAMPLE)[0]
+        self.assertEqual(radio.logo_candidates(station), ["http://x.com/i.png"])
+        both = radio.logo_candidates(station, allow_google=True)
+        self.assertEqual(len(both), 2)
+        self.assertIn("x.com", both[1])
+
+    def test_cache_freshness(self):
+        from nochebeat.core import radio
+        with tempfile.TemporaryDirectory() as folder:
+            clock_now = [1000.0]
+            cache = radio.ListCache(folder, now=lambda: clock_now[0])
+            self.assertIsNone(cache.read("EC|"))
+            cache.write("EC|", radio.parse(self.SAMPLE))
+            stations, fresh = cache.read("EC|")
+            self.assertEqual(len(stations), 2)
+            self.assertTrue(fresh)
+            clock_now[0] += radio.FRESH_SECONDS + 1
+            self.assertFalse(cache.read("EC|")[1])
+
+    def test_book_favorites_order_and_last(self):
+        from nochebeat.core import radio
+        a = radio.parse(self.SAMPLE)[0]
+        b = radio.parse(self.SAMPLE)[1]
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "radio.json"
+            book = radio.RadioBook(file)
+            self.assertIsNone(book.country)
+            self.assertTrue(book.toggle(a))
+            book.toggle(b)
+            book.move(0, 1)
+            book.remember(a)
+            book.set_country("")
+            again = radio.RadioBook(file)
+            self.assertEqual([s["name"] for s in again.favorites], ["Dos", "Radio Uno"])
+            self.assertEqual(again.last["id"], "a1")
+            self.assertEqual(again.country, "")
+            self.assertFalse(again.toggle(a))
+            self.assertFalse(again.is_favorite("a1"))
+
+    def test_book_ignores_damaged_file(self):
+        from nochebeat.core import radio
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "radio.json"
+            file.write_text("{roto", encoding="utf-8")
+            self.assertEqual(radio.RadioBook(file).favorites, [])

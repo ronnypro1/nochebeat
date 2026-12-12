@@ -29,6 +29,10 @@ LINES = {
     "playlists": '<path d="M4 6h16M4 12h10M4 18h10M18 13v8M14 17h8"/>',
     "album": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>',
     "lyrics": '<path d="M4 5h16M4 10h12M4 15h16M4 20h9"/>',
+    "radio": ('<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 010 8.4M7.8 16.2a6 6 0 010-8.4'
+              'M19 5a10 10 0 010 14M5 19a10 10 0 010-14"/>'),
+    "up": '<path d="M6 15l6-6 6 6"/>',
+    "down": '<path d="M6 9l6 6 6-6"/>',
     "plus": '<path d="M12 5v14M5 12h14"/>',
     "pencil": '<path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/>',
     "trash": '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',

@@ -8,7 +8,8 @@ from nochebeat.ui.theme import glow
 
 SECTIONS = [("songs", N_("Canciones"), "songs"), ("albums", N_("Álbumes"), "album"),
             ("folders", N_("Carpetas"), "folder"), ("favorites", N_("Favoritos"), "heart"),
-            ("playlists", N_("Listas"), "playlists"), ("queue", N_("Cola"), "queue_page"),
+            ("playlists", N_("Listas"), "playlists"), ("radio", N_("Radio"), "radio"),
+            ("queue", N_("Cola"), "queue_page"),
             ("lyrics", N_("Letra"), "lyrics"), ("equalizer", N_("Ecualizador"), "eq"),
             ("settings", N_("Ajustes"), "settings")]
 

@@ -64,6 +64,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.0" date="2026-12-12">
+      <description>
+        <p>New: internet radio. Search stations by name, country and genre, keep favorites, and see live song titles.</p>
+      </description>
+    </release>
     <release version="0.9.1" date="2026-12-11">
       <description>
         <p>Store listing improvements. No changes to the app itself.</p>

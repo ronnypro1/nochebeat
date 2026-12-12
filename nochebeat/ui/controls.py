@@ -86,6 +86,15 @@ class Controls(QFrame):
         self.shuffle_button.setToolTip(text)
         self.shuffle_button.setAccessibleName(text)
 
+    def show_live(self, on):
+        """Con una emisora no hay duración: se muestra «EN VIVO» y no se puede mover."""
+        self.waveform.setEnabled(not on)
+        if on:
+            self.elapsed.setText(tr("EN VIVO"))
+            self.total.setText("")
+            self.waveform.set_samples([])
+            self.waveform.set_fraction(0)
+
     def show_progress(self, at, total):
         self.elapsed.setText(clock(at))
         self.total.setText(clock(total))
