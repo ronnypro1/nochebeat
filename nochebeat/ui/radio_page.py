@@ -65,6 +65,7 @@ class RadioPage(QWidget):
         self.token = 0
         self.stations = []
         self.logos, self.failed, self.asked = {}, set(), set()
+        self.icons = {}  # logo ya escalado de cada emisora, listo para la lista
         self.started = False
         self.pool = ThreadPoolExecutor(max_workers=4)
         self.loaded.connect(self.received)
@@ -242,10 +243,11 @@ class RadioPage(QWidget):
         self.list.clear()
         placeholder = icon("radio")
         for station in stations:
+            logo = self.logo_icon(station["id"])
             details = " · ".join(x for x in (station["country"], station["tags"]) if x)
             if self.book.is_favorite(station["id"]):
                 details = ("♥ " + details).strip()
-            item = QListWidgetItem(placeholder, f"{station['name']}\n{details}")
+            item = QListWidgetItem(logo or placeholder, f"{station['name']}\n{details}")
             item.setData(Qt.UserRole, station)
             item.setSizeHint(QSize(0, LOGO_SIDE + 14))
             self.list.addItem(item)
@@ -253,6 +255,17 @@ class RadioPage(QWidget):
             if selected and selected["id"] == station["id"]:
                 self.list.setCurrentItem(item)
         self.update_buttons()
+
+    def logo_icon(self, ident):
+        """El logo de la emisora como ícono, si ya lo tenemos; None si no."""
+        if ident not in self.icons:
+            data = self.logos.get(ident)
+            picture = QPixmap()
+            if not data or not picture.loadFromData(data):
+                return None
+            self.icons[ident] = QIcon(picture.scaled(
+                LOGO_SIDE, LOGO_SIDE, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        return self.icons[ident]
 
     def refresh(self):
         """Vuelve a dibujar la lista (por ejemplo, tras cambiar una favorita)."""
@@ -357,11 +370,11 @@ class RadioPage(QWidget):
             self.failed.add(ident)
             return
         self.logos[ident] = data
-        picture = QPixmap()
-        if not picture.loadFromData(data):
+        self.icons.pop(ident, None)
+        logo = self.logo_icon(ident)
+        if not logo:
             return
-        logo = picture.scaled(LOGO_SIDE, LOGO_SIDE, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         for row in range(self.list.count()):
             item = self.list.item(row)
             if item.data(Qt.UserRole)["id"] == ident:
-                item.setIcon(QIcon(logo))
+                item.setIcon(logo)
