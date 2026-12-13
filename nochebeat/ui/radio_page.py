@@ -107,6 +107,13 @@ class RadioPage(QWidget):
         self.genre_box.currentIndexChanged.connect(lambda _=0: self.request())
         filters.addWidget(self.country_box, 1)
         filters.addWidget(self.genre_box, 1)
+        self.sort_box = RoundCombo()
+        self.sort_box.setToolTip(tr("Ordenar por"))
+        self.sort_box.setAccessibleName(tr("Ordenar por"))
+        self.sort_box.addItem(tr("Orden original"), "")
+        self.sort_box.addItem(tr("A-Z"), "az")
+        self.sort_box.currentIndexChanged.connect(lambda _=0: self.refresh())
+        filters.addWidget(self.sort_box)
         self.refresh_button = QPushButton(tr("Actualizar"))
         self.refresh_button.setAutoDefault(False)
         self.refresh_button.clicked.connect(lambda _=False: self.request(force=True))
@@ -230,6 +237,8 @@ class RadioPage(QWidget):
     def show_stations(self, stations):
         selected = self.selected_station()
         self.stations = stations
+        if self.sort_box.currentData() == "az":
+            stations = sorted(stations, key=lambda s: s["name"].casefold())
         self.list.clear()
         placeholder = icon("radio")
         for station in stations:
@@ -269,7 +278,8 @@ class RadioPage(QWidget):
 
     def move_selected(self, step):
         row = self.list.currentRow()
-        if self.mode == "fav" and not self.search.text().strip() and row >= 0:
+        if (self.mode == "fav" and not self.search.text().strip() and row >= 0
+                and not self.sort_box.currentData()):
             self.book.move(row, step)
             self.refresh()
             self.list.setCurrentRow(row + step if 0 <= row + step < self.list.count() else row)
@@ -282,7 +292,8 @@ class RadioPage(QWidget):
         self.heart.setToolTip(text)
         self.heart.setAccessibleName(text)
         self.heart.setEnabled(bool(station))
-        can_move = self.mode == "fav" and not self.search.text().strip()
+        can_move = (self.mode == "fav" and not self.search.text().strip()
+                    and not self.sort_box.currentData())
         self.up.setVisible(can_move)
         self.down.setVisible(can_move)
 

@@ -64,6 +64,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.1" date="2026-12-12">
+      <description>
+        <p>Radio: station logos, live audio bars, A-Z sorting. New-version notice. AppImage now carries update information.</p>
+      </description>
+    </release>
     <release version="0.10.0" date="2026-12-12">
       <description>
         <p>New: internet radio. Search stations by name, country and genre, keep favorites, and see live song titles.</p>
