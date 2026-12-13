@@ -359,3 +359,45 @@ class RadioTest(unittest.TestCase):
             file = Path(folder) / "radio.json"
             file.write_text("{roto", encoding="utf-8")
             self.assertEqual(radio.RadioBook(file).favorites, [])
+
+
+class RadioExtrasTest(unittest.TestCase):
+    def test_recording_name_is_clean(self):
+        from datetime import datetime
+        from nochebeat.core import radio
+        name = radio.recording_name({"name": "Radio: La/Otra 91.3 FM?"}, datetime(2026, 12, 13, 9, 5))
+        self.assertEqual(name, "Radio La Otra 91 3 FM 2026-12-13 09-05.mp3")
+        self.assertTrue(radio.recording_name({"name": "???"}, datetime(2026, 1, 1)).startswith("Radio "))
+
+    def test_check_stream(self):
+        from nochebeat.core import radio
+
+        class Answer:
+            def __init__(self, status, data):
+                self.status, self.data = status, data
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, n):
+                return self.data[:n]
+
+        self.assertTrue(radio.check_stream("http://x", lambda r, timeout: Answer(200, b"abc")))
+        self.assertFalse(radio.check_stream("http://x", lambda r, timeout: Answer(200, b"")))
+        self.assertFalse(radio.check_stream("http://x", lambda r, timeout: Answer(404, b"abc")))
+
+        def broken(request, timeout):
+            raise OSError("sin red")
+        self.assertFalse(radio.check_stream("http://x", broken))
+
+    def test_book_remembers_view(self):
+        from nochebeat.core import radio
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "radio.json"
+            book = radio.RadioBook(file)
+            self.assertEqual(book.view["mode"], "top")
+            book.set_view("mode", "fav")
+            book.set_view("genre", "jazz")
+            book.set_view("sort", "az")
+            again = radio.RadioBook(file)
+            self.assertEqual(again.view, {"mode": "fav", "genre": "jazz", "sort": "az"})

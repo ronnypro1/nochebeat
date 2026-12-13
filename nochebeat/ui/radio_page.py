@@ -54,6 +54,9 @@ class RadioPage(QWidget):
     favorites_changed = Signal()   # para actualizar el corazón del panel
     loaded = Signal(int, object)   # interno: pedido, lista (None si no hubo conexión)
     logo_ready = Signal(str, bytes)
+    copy_title = Signal()          # copiar lo que suena
+    record = Signal()              # empezar o parar la grabación
+    checked = Signal(str, bool)    # interno: emisora, ¿responde?
 
     def __init__(self, book, cache_dir, allow_google):
         super().__init__()
@@ -65,11 +68,14 @@ class RadioPage(QWidget):
         self.token = 0
         self.stations = []
         self.logos, self.failed, self.asked = {}, set(), set()
+        self.dead = set()  # favoritas que no respondieron (solo esta sesión)
+        self.pending_checks = 0
         self.icons = {}  # logo ya escalado de cada emisora, listo para la lista
         self.started = False
         self.pool = ThreadPoolExecutor(max_workers=4)
         self.loaded.connect(self.received)
         self.logo_ready.connect(self.logo_arrived)
+        self.checked.connect(self.check_done)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -119,6 +125,11 @@ class RadioPage(QWidget):
         self.refresh_button.setAutoDefault(False)
         self.refresh_button.clicked.connect(lambda _=False: self.request(force=True))
         filters.addWidget(self.refresh_button)
+        self.check_button = QPushButton(tr("Revisar favoritas"))
+        self.check_button.setAutoDefault(False)
+        self.check_button.setToolTip(tr("Prueba cada favorita y marca las que no responden"))
+        self.check_button.clicked.connect(lambda _=False: self.check_favorites())
+        filters.addWidget(self.check_button)
         layout.addLayout(filters)
 
         self.status = QLabel("")
@@ -144,13 +155,31 @@ class RadioPage(QWidget):
         hint = QLabel(tr("Doble clic para escuchar. Clic derecho para más opciones."))
         hint.setObjectName("muted")
         hint.setWordWrap(True)
-        for button in (self.heart, self.up, self.down):
+        self.copy_button = icon_button("copy", tr("Copiar lo que suena"),
+                                       self.copy_title.emit, size=40, kind="flat")
+        self.record_button = icon_button("record", tr("Grabar lo que suena"),
+                                         self.record.emit, size=40, kind="flat")
+        self.record_button.setEnabled(False)
+        for button in (self.heart, self.up, self.down, self.copy_button, self.record_button):
             bottom.addWidget(button)
         bottom.addWidget(hint, 1)
         layout.addLayout(bottom)
-        self.set_mode("top", load=False)
+        self.restore_view()
 
     # Controles
+
+    def restore_view(self):
+        """Pone lo último que se eligió: pestaña, género y orden."""
+        view = self.book.view
+        for box, key in ((self.genre_box, "genre"), (self.sort_box, "sort")):
+            box.blockSignals(True)
+            box.setCurrentIndex(max(box.findData(view[key]), 0))
+            box.blockSignals(False)
+        self.genre_box.currentIndexChanged.connect(
+            lambda _=0: self.book.set_view("genre", self.genre_box.currentData() or ""))
+        self.sort_box.currentIndexChanged.connect(
+            lambda _=0: self.book.set_view("sort", self.sort_box.currentData() or ""))
+        self.set_mode(view["mode"] if view["mode"] in ("top", "fav") else "top", load=False)
 
     def tab(self, text, mode):
         button = QPushButton(text)
@@ -176,6 +205,8 @@ class RadioPage(QWidget):
 
     def set_mode(self, mode, load=True):
         self.mode = mode
+        self.book.set_view("mode", mode)
+        self.check_button.setVisible(mode == "fav")
         self.top_button.setChecked(mode == "top")
         self.fav_button.setChecked(mode == "fav")
         for widget in (self.country_box, self.genre_box, self.refresh_button):
@@ -247,6 +278,8 @@ class RadioPage(QWidget):
             details = " · ".join(x for x in (station["country"], station["tags"]) if x)
             if self.book.is_favorite(station["id"]):
                 details = ("♥ " + details).strip()
+            if station["id"] in self.dead:
+                details = (details + " · " + tr("no responde")).strip(" ·")
             item = QListWidgetItem(logo or placeholder, f"{station['name']}\n{details}")
             item.setData(Qt.UserRole, station)
             item.setSizeHint(QSize(0, LOGO_SIDE + 14))
@@ -266,6 +299,45 @@ class RadioPage(QWidget):
             self.icons[ident] = QIcon(picture.scaled(
                 LOGO_SIDE, LOGO_SIDE, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         return self.icons[ident]
+
+    # Revisar favoritas
+
+    def check_favorites(self):
+        if self.pending_checks:
+            return
+        stations = list(self.book.favorites)
+        self.dead.clear()
+        self.pending_checks = len(stations)
+        if not stations:
+            return
+        self.status.setText(tr("Revisando {count} favoritas…", count=len(stations)))
+        for station in stations:
+            self.pool.submit(lambda s=station: self.checked.emit(s["id"], radio.check_stream(s["url"])))
+
+    def check_done(self, ident, ok):
+        if not ok:
+            self.dead.add(ident)
+        self.pending_checks = max(self.pending_checks - 1, 0)
+        if not self.pending_checks:
+            self.refresh()
+            self.status.setText(
+                tr("{count} favoritas no responden.", count=len(self.dead)) if self.dead
+                else tr("Todas las favoritas responden."))
+
+    def mark_dead(self, ident):
+        """Una emisora que no logró conectar tras varios intentos."""
+        self.dead.add(ident)
+        self.refresh()
+
+    def set_recording(self, path):
+        """Muestra si se está grabando (path) o no (None)."""
+        on = path is not None
+        self.record_button.setIcon(icon("record", "#ff5c6c" if on else None))
+        text = tr("Parar la grabación") if on else tr("Grabar lo que suena")
+        self.record_button.setToolTip(text)
+        self.record_button.setAccessibleName(text)
+        if on:
+            self.status.setText(tr("Grabando en {path}", path=path))
 
     def refresh(self):
         """Vuelve a dibujar la lista (por ejemplo, tras cambiar una favorita)."""
