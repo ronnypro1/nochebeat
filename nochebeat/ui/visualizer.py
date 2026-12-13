@@ -1,4 +1,6 @@
 """Barras que siguen el audio real de la canción."""
+import time
+
 import numpy as np
 from PySide6.QtCore import QProcess, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter
@@ -7,6 +9,10 @@ from PySide6.QtWidgets import QWidget
 from nochebeat.core.runtime import ffmpeg_program
 from nochebeat.core.spectrum import BARS, RATE, WINDOW, levels
 from nochebeat.ui.theme import P
+
+LIVE_KEEP = 6      # segundos de audio de emisora que se guardan
+LIVE_DELAY = 0.7   # el dibujo va este tiempo detrás de lo recibido
+ENVELOPE = 140     # barras de la onda en vivo (las mismas que la onda de una canción)
 
 
 def mix(a, b, amount):
@@ -18,6 +24,7 @@ def mix(a, b, amount):
 
 class Visualizer(QWidget):
     decoded = Signal(object)  # muestras de la canción, para la forma de onda
+    envelope = Signal(object)  # emisora: volumen reciente, para la forma de onda en vivo
 
     def __init__(self, color, parent=None):
         super().__init__(parent)
@@ -28,6 +35,8 @@ class Visualizer(QWidget):
         self.shape, self.color_mode = "bars", "gradient"
         self.process = None
         self.live = False  # emisora en directo: solo se guarda lo último que llegó
+        self.dropped, self.clock0, self.last_level = 0, None, 0.0
+        self.levels_seen, self.last_push = [], 0.0
         self.clear()
 
     def load_live(self, url):
@@ -35,6 +44,8 @@ class Visualizer(QWidget):
         self.stop()
         self.clear()
         self.live = True
+        self.dropped, self.clock0, self.last_level = 0, None, 0.0
+        self.levels_seen = []
         process = QProcess(self)
         process.readyReadStandardOutput.connect(lambda: self.receive(process))
         process.finished.connect(lambda *_: self.live_ended(process))
@@ -77,7 +88,14 @@ class Visualizer(QWidget):
         self._odd = data[count * 2:]
         if self.live:
             fresh = np.frombuffer(data[:count * 2], np.int16).astype(np.float32) / 32768
-            self.samples = np.concatenate([self.samples, fresh])[-RATE * 3:]
+            if self.clock0 is None:
+                self.clock0 = time.monotonic()
+            joined = np.concatenate([self.samples, fresh])
+            keep = RATE * LIVE_KEEP
+            if len(joined) > keep:
+                self.dropped += len(joined) - keep
+                joined = joined[-keep:]
+            self.samples = joined
             return
         end = self._count + count
         if end > len(self._buffer):
@@ -103,12 +121,33 @@ class Visualizer(QWidget):
             process.waitForFinished(500)
             process.deleteLater()
 
+    def live_levels(self):
+        """Barras de una emisora. El punto que se dibuja avanza con el reloj (no a saltos
+        cuando llega cada trozo de audio), siempre un poco detrás de lo recibido."""
+        if self.clock0 is None or len(self.samples) < WINDOW:
+            return np.zeros(BARS)
+        head = (time.monotonic() - self.clock0 - LIVE_DELAY) * RATE - self.dropped
+        start = int(min(max(head, 0), len(self.samples) - WINDOW))
+        chunk = self.samples[start:start + WINDOW]
+        self.last_level = float(np.sqrt((chunk ** 2).mean()))
+        self.add_envelope()
+        return levels(self.samples, start / RATE)
+
+    def add_envelope(self):
+        """Un valor de volumen unas 10 veces por segundo, para la onda de abajo."""
+        now = time.monotonic()
+        if now - self.last_push < 0.1:
+            return
+        self.last_push = now
+        self.levels_seen = (self.levels_seen + [self.last_level])[-ENVELOPE:]
+        self.envelope.emit(self.levels_seen)
+
     def advance(self, at):
         """Actualiza las barras; con `at` en None (pausa) caen poco a poco."""
         if at is None:
             target = np.zeros(BARS)
-        elif self.live:  # lo más reciente, un poco atrás para ir a la par del sonido
-            target = levels(self.samples, max(len(self.samples) - WINDOW - RATE // 4, 0) / RATE)
+        elif self.live:
+            target = self.live_levels()
         else:
             target = levels(self.samples, at)
         self.heights = np.maximum(target, self.heights * 0.82)

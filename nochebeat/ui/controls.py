@@ -93,7 +93,7 @@ class Controls(QFrame):
             self.elapsed.setText(tr("EN VIVO"))
             self.total.setText("")
             self.waveform.set_samples([])
-            self.waveform.set_fraction(0)
+            self.waveform.set_fraction(1)
 
     def show_progress(self, at, total):
         self.elapsed.setText(clock(at))
