@@ -83,6 +83,8 @@ EN = {
     "País": "Country",
     "Género": "Genre",
     "Todo el mundo": "Worldwide",
+    "Orden original": "Original order",
+    "A-Z": "A-Z",
     "NocheBeat: versión nueva": "NocheBeat: new version",
     "Ya está la versión {version}. Ábrela para actualizar.": "Version {version} is out. Open the app to update.",
     "Todos": "All",
