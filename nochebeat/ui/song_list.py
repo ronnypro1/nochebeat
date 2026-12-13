@@ -1,10 +1,10 @@
 """Tabla de canciones con miniaturas, usada por la lista y por la cola."""
 from PySide6.QtCore import QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPixmap
-from PySide6.QtWidgets import QHeaderView, QTreeWidget, QTreeWidgetItem
+from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTreeWidget, QTreeWidgetItem
 
 from nochebeat.core.library import read_cover
-from nochebeat.core.text import clock
+from nochebeat.core.text import clock, search_text
 from nochebeat.i18n import tr
 
 _thumbnails = {}  # ruta -> miniatura ya preparada
@@ -28,6 +28,7 @@ def thumbnail(path, side=80):
 class SongList(QTreeWidget):
     chosen = Signal(int)   # doble clic o Enter
     menu_requested = Signal(int, QPoint)   # clic derecho: fila y lugar
+    moved = Signal(int, int)   # arrastrar y soltar: fila de origen y lugar final
 
     def __init__(self):
         super().__init__()
@@ -48,6 +49,34 @@ class SongList(QTreeWidget):
             lambda item: self.chosen.emit(self.indexOfTopLevelItem(item)))
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.ask_menu)
+
+    def allow_reorder(self):
+        """Deja arrastrar filas para cambiarlas de lugar (la cola)."""
+        self.setDragEnabled(True)
+        self.setAcceptDrops(True)
+        self.setDropIndicatorShown(True)
+        self.setDragDropMode(QAbstractItemView.InternalMove)
+
+    def dropEvent(self, event):
+        """No mueve nada por su cuenta: avisa con `moved` y quien manda actualiza la lista."""
+        source = self.indexOfTopLevelItem(self.currentItem())
+        over = self.itemAt(event.position().toPoint())
+        place = self.dropIndicatorPosition()
+        if over is None:
+            target = len(self.songs) - 1  # al final
+        else:
+            target = self.indexOfTopLevelItem(over)
+            if place == QAbstractItemView.AboveItem and source < target:
+                target -= 1
+            elif place == QAbstractItemView.BelowItem and source > target:
+                target += 1
+            # Soltar justo encima de una fila: se queda en el lugar de esa fila.
+        event.setDropAction(Qt.IgnoreAction)
+        event.accept()
+        self.setState(QAbstractItemView.NoState)
+        self.viewport().update()
+        if source >= 0 and target != source:
+            self.moved.emit(source, target)
 
     def set_compact(self, compact):
         side = 24 if compact else 40
@@ -88,7 +117,7 @@ class SongList(QTreeWidget):
         self.filter_text = text
         wanted = text.strip().casefold()
         for i, song in enumerate(self.songs):
-            found = wanted in f'{song["title"]} {song["artist"]}'.casefold()
+            found = wanted in search_text(song)
             self.topLevelItem(i).setHidden(not found)
 
     def visible_indexes(self):

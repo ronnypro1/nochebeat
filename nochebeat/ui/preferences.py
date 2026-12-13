@@ -29,9 +29,14 @@ SWITCHES = {
     "online_lyrics": (N_("Buscar letras en internet"), False),
     "radio_google_logos": (N_("Buscar logos de radio en Google"), True),
     "check_updates": (N_("Avisar de versiones nuevas"), True),
+    "tray_icon": (N_("Icono en la bandeja del sistema"), False),
+    "close_to_tray": (N_("Al cerrar la ventana, seguir sonando en la bandeja"), False),
 }
 NOTES = {
     "online_lyrics": N_("Para las canciones sin letra. Envía el título y el artista a lrclib.net."),
+    "tray_icon": N_("Para pausar o cambiar de canción sin abrir la ventana. "
+                    "Algunos escritorios (como GNOME) necesitan una extensión para mostrarlo."),
+    "close_to_tray": N_("Necesita el icono de la bandeja. Para cerrar del todo, usa Salir en su menú."),
     "radio_google_logos": N_("Para las emisoras sin logo. Pide a Google el ícono del sitio web "
                              "de la emisora; Google ve la dirección de ese sitio."),
 }
