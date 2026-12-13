@@ -30,6 +30,10 @@ class ListActions:
     def source_songs(self, source):
         if source[0] == "favorites":
             return self.songs_for(self.lists.favorites)
+        if source[0] == "recent":
+            return self.songs_for(self.history.recent())
+        if source[0] == "top":
+            return self.songs_for(self.history.top())
         if source[0] == "playlists":
             return self.songs_for(self.lists.playlists.get(source[1], []))
         if source[0] == "albums":
@@ -40,7 +44,7 @@ class ListActions:
 
     def view_source(self, view):
         if view is self.favorites_page.view:
-            return ("favorites",)
+            return self.favorites_page.source()
         if view is self.playlists_page.view:
             return ("playlists", self.playlists_page.current)
         if view is self.albums_page.view:
@@ -77,6 +81,7 @@ class ListActions:
     def refresh_lists(self):
         """Vuelve a mostrar favoritos y listas, y actualiza lo que se reproduce."""
         self.favorites_page.show_songs(self.songs_for(self.lists.favorites))
+        self.refresh_history()
         page = self.playlists_page
         page.show_songs(self.source_songs(("playlists", page.current)))
         if self.source[0] == "playlists" and self.source[1] not in self.lists.playlists:
@@ -90,6 +95,29 @@ class ListActions:
         self.arrange_lists()
         self.mark_current()
         self.show_favorite()
+
+    def refresh_history(self):
+        """Recientes y más escuchadas: se vuelven a leer al abrir la pestaña."""
+        self.favorites_page.show_songs(self.songs_for(self.history.recent()), "recent")
+        self.favorites_page.show_songs(self.songs_for(self.history.top()), "top")
+
+    def ask_clear_history(self):
+        box = ConfirmDialog(self, tr("¿Borrar el historial?"), "",
+                            tr("Se olvidan las canciones recientes y las más escuchadas. "
+                               "Tus archivos y favoritos no se tocan."),
+                            ok=tr("Borrar"), danger=True)
+        if box.exec() == QDialog.Accepted:
+            self.history.clear()
+            self.refresh_history()
+
+    def move_in_queue(self, source, target):
+        if self.playlist.move_queued(source, target):
+            self.queue_view.show_songs(self.playlist.queue)
+            self.queue_view.select(target)
+
+    def remove_from_queue(self, index):
+        if self.playlist.remove_queued(index):
+            self.queue_view.show_songs(self.playlist.queue)
 
     def refresh_groups(self):
         """Vuelve a agrupar la biblioteca en álbumes y carpetas."""
@@ -140,7 +168,18 @@ class ListActions:
     def song_menu(self, view, index):
         song = view.songs[index]
         menu = RoundMenu(self)
-        if view is not self.queue_view:
+        if view is self.queue_view:
+            last = len(self.playlist.queue) - 1
+            up = menu.addAction(tr("Subir en la cola"))
+            up.setEnabled(index > 0)
+            up.triggered.connect(lambda _=False: self.move_in_queue(index, index - 1))
+            down = menu.addAction(tr("Bajar en la cola"))
+            down.setEnabled(index < last)
+            down.triggered.connect(lambda _=False: self.move_in_queue(index, index + 1))
+            menu.addAction(tr("Quitar de la cola")).triggered.connect(
+                lambda _=False: self.remove_from_queue(index))
+            menu.addSeparator()
+        else:
             menu.addAction(tr("Añadir a la cola")).triggered.connect(
                 lambda _=False: self.enqueue(song))
         favorite = (tr("Quitar de favoritos") if self.lists.is_favorite(song["path"])
@@ -179,6 +218,7 @@ class ListActions:
         if following and following["path"] == path:
             following = None
         self.lists.forget(path)
+        self.history.forget(path)
         self.library = [s for s in self.library if s["path"] != path]
         self.playlist.queue = [s for s in self.playlist.queue if s["path"] != path]
         if playing:

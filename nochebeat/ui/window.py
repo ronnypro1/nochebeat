@@ -15,6 +15,7 @@ from nochebeat.core.audio_filter import mpv_filter
 from nochebeat.core import updates
 from nochebeat.core import lyrics, radio
 from nochebeat.core.library import read_cover, scan_folder, sort_songs
+from nochebeat.core.history import History
 from nochebeat.core.lists import Lists
 from nochebeat.core.player import AudioPlayer
 from nochebeat.core.playlist import MODES, Playlist
@@ -29,6 +30,7 @@ from nochebeat.ui.controls import Controls
 from nochebeat.ui.equalizer import Equalizer
 from nochebeat.ui.icons import icon, icon_button
 from nochebeat.ui.library_pages import FavoritesPage, PlaylistsPage
+from nochebeat.ui.tray import Tray
 from nochebeat.ui.list_actions import ListActions
 from nochebeat.ui.lyrics_page import LyricsPage, OnlineLyrics
 from nochebeat.ui.now_playing import NowPlaying
@@ -63,6 +65,10 @@ class Window(ListActions, QWidget):
         self.source = ("songs",)  # de dónde sale lo que se reproduce
         data = QStandardPaths.writableLocation(QStandardPaths.GenericDataLocation)
         self.lists = Lists(Path(data) / APP_ID / "listas.json")
+        self.history = History(Path(data) / APP_ID / "historial.json")
+        self.listened = 0.0   # segundos que lleva sonando la canción actual
+        self.counted = False  # ya se contó en el historial
+        self.tray_icon, self.quitting = None, False
         self.accent = ACCENT
         self.backdrop = None  # carátula desenfocada
         self.mpris = None
@@ -120,9 +126,13 @@ class Window(ListActions, QWidget):
             if view is not self.queue_view:
                 view.chosen.connect(lambda index, v=view: self.play_from(v, index))
         self.queue_view.chosen.connect(self.play_queued)
+        self.queue_view.allow_reorder()
+        self.queue_view.moved.connect(self.move_in_queue)
+        self.favorites_page.changed.connect(self.refresh_history)
+        self.favorites_page.clear_history.connect(self.ask_clear_history)
 
         self.search = QLineEdit()
-        self.search.setPlaceholderText(tr("Buscar canción o artista  (Ctrl+F)"))
+        self.search.setPlaceholderText(tr("Buscar canción, artista, álbum o carpeta  (Ctrl+F)"))
         self.search.setAccessibleName(tr("Buscar"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.list_view.filter)
@@ -265,6 +275,8 @@ class Window(ListActions, QWidget):
         self.sidebar.select(name)
         if name == "radio":
             self.radio_page.activate()
+        elif name == "favorites":
+            self.refresh_history()
 
     def focus_search(self):
         self.show_page("songs")
@@ -330,6 +342,7 @@ class Window(ListActions, QWidget):
         if song is None:
             return
         self.current = song
+        self.listened, self.counted = 0.0, False
         self.idle_station = None
         self.radio_waiting = False
         self.stop_recording()
@@ -487,6 +500,46 @@ class Window(ListActions, QWidget):
         if len(favorites) > 1 and now in ids:
             self.play_station(favorites[(ids.index(now) + step) % len(favorites)])
 
+    def count_play(self):
+        """Una canción cuenta como escuchada tras 30 s sonando (o la mitad si es corta)."""
+        if self.counted or self.player.pause:
+            return
+        self.listened += 0.2
+        length = self.current.get("length") or 0
+        if self.listened >= min(30, max(length / 2, 5)):
+            self.counted = True
+            self.history.record(self.current["path"])
+
+    # Bandeja del sistema
+
+    def set_tray(self, on):
+        if on and not self.tray_icon and QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray_icon = Tray(self.windowIcon(), self)
+            self.tray_icon.show()
+        elif not on and self.tray_icon:
+            self.tray_icon.hide()
+            self.tray_icon.deleteLater()
+            self.tray_icon = None
+
+    def refresh_tray(self):
+        if self.tray_icon:
+            if self.current:
+                title = self.current["title"]
+                if self.current.get("artist"):
+                    title += " · " + self.current["artist"]
+            else:
+                title = ""
+            self.tray_icon.show_state(title, bool(self.current) and not self.player.pause)
+
+    def bring_up(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def quit_app(self):
+        self.quitting = True
+        self.close()
+
     def radio_tick(self):
         """Lo que se revisa cada 0,2 s mientras suena una emisora."""
         self.check_sleep()
@@ -558,9 +611,12 @@ class Window(ListActions, QWidget):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         self.settings.setValue("notified_update", version)
-        self.tray = QSystemTrayIcon(self.windowIcon() or QIcon(), self)
+        if self.tray_icon:
+            self.tray = self.tray_icon  # el icono fijo ya está en la bandeja
+        else:
+            self.tray = QSystemTrayIcon(self.windowIcon() or QIcon(), self)
+            self.tray.show()
         self.tray.messageClicked.connect(self.open_settings_from_notice)
-        self.tray.show()
         self.tray.showMessage(tr("NocheBeat: versión nueva"),
                               tr("Ya está la versión {version}. Ábrela para actualizar.",
                                  version=version),
@@ -568,10 +624,10 @@ class Window(ListActions, QWidget):
         QTimer.singleShot(12000, self.hide_notice)
 
     def hide_notice(self):
-        if self.tray:
+        if self.tray and self.tray is not self.tray_icon:
             self.tray.hide()
             self.tray.deleteLater()
-            self.tray = None
+        self.tray = None
 
     def open_settings_from_notice(self):
         self.showNormal()
@@ -723,6 +779,7 @@ class Window(ListActions, QWidget):
         self.arrange_lists()
         self.update_accent()
         self.radio_page.failed.clear()  # por si se activó la búsqueda en Google
+        self.set_tray(wanted("tray_icon"))
         online = wanted("online_lyrics")
         if online != self.online_lyrics:
             self.online_lyrics = online
@@ -795,11 +852,13 @@ class Window(ListActions, QWidget):
     def tick(self):
         if self.mpris:
             self.mpris.update()
+        self.refresh_tray()
         if not self.current:
             return
         if self.radio_playing():
             self.radio_tick()
             return
+        self.count_play()
         position = self.player.time_pos
         self.controls.show_progress(position, self.player.duration)
         self.lyrics_page.set_position(position)
@@ -816,6 +875,12 @@ class Window(ListActions, QWidget):
             self.follow(self.playlist.after_end(self.current))
 
     def closeEvent(self, event):
+        if (self.tray_icon and self.preferences.enabled("close_to_tray")
+                and not self.quitting):
+            event.ignore()  # sigue sonando desde la bandeja
+            self.hide()
+            return
+        self.set_tray(False)
         if self.pending_seek is None:
             self.save_position()
         self.timer.stop()

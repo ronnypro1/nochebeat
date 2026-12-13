@@ -154,6 +154,7 @@ Windows: *Settings → Apps → NocheBeat → Uninstall* (the portable version i
 - Delete a song from disk: right-click → "Delete from disk…". It asks for confirmation and moves the file to the trash, so it can be restored
 - List order: title, artist or recent
 - Visualizer that follows the audio
+- Favorites has **Recent** and **Most played** tabs (a song counts after 30 s of playing); search finds by title, artist, album or folder; the queue can be reordered by dragging; optional system tray icon with pause, previous and next (Settings)
 - Internet radio (“Radio” section): search stations by name, country and genre, keep ordered favorites, resume the last one, see the logo and the live song title. Uses the open [radio-browser.info](https://www.radio-browser.info) directory. Lists are cached for 6 hours to save data. Favorites live in `~/.local/share/nochebeat/radio.json`. It remembers the tab, genre and sort order. You can copy what is playing, check which favorites no longer respond, and **record** a station to MP3 (in `Music/NocheBeat/Recordings`, for personal use only: respect copyright law in your country). Logo lookup on Google is optional (Settings, off by default)
 - Bass, mids and treble equalizer
 - Interface color from the cover

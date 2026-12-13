@@ -147,6 +147,7 @@ Windows: *Configuración → Aplicaciones → NocheBeat → Desinstalar* (la ver
 - Letras sincronizadas: resalta la línea que suena y puedes hacer clic en una para saltar a ella. Lee la
   letra del archivo (MP3, FLAC, Ogg/Opus, M4A) o de un `.lrc` con el mismo nombre; si no hay, puede
   buscarla en [LRCLIB](https://lrclib.net) (opcional, apagado por defecto)
+- Favoritos tiene pestañas **Recientes** y **Más escuchadas** (una canción cuenta tras 30 s sonando); el buscador encuentra por título, artista, álbum o carpeta; la cola se reordena arrastrando; icono opcional en la bandeja del sistema con pausa, anterior y siguiente (Ajustes)
 - Radio por internet (sección «Radio»): busca emisoras por nombre, país y género, guarda favoritas (con orden), recuerda la última, muestra el logo y el título de la canción que suena. Usa el directorio abierto [radio-browser.info](https://www.radio-browser.info). Las listas se guardan 6 horas para gastar menos internet. Las favoritas están en `~/.local/share/nochebeat/radio.json`. Recuerda la pestaña, el género y el orden. Puedes copiar lo que suena, revisar qué favoritas ya no responden y **grabar** una emisora a MP3 (en `Música/NocheBeat/Grabaciones`, solo para uso personal: respeta los derechos de autor de tu país). Buscar logos en Google es opcional (Ajustes, apagado por defecto)
 - Recuerda la última canción y el segundo donde te quedaste
 - Temporizador para dormir (15 minutos a 2 horas)

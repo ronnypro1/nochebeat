@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from nochebeat.i18n import tr
+from nochebeat.i18n import N_, tr
 from nochebeat.ui.icons import icon_button
 from nochebeat.ui.popups import RoundMenu
 from nochebeat.ui.song_list import SongList
@@ -17,20 +17,66 @@ def label(text, name, wrap=False):
 
 
 class FavoritesPage(QWidget):
+    """Favoritos, y también lo último y lo más escuchado (pestañas)."""
+    changed = Signal()         # se cambió de pestaña
+    clear_history = Signal()   # pidió borrar el historial
+
+    TABS = [("favorites", N_("Favoritos")), ("recent", N_("Recientes")),
+            ("top", N_("Más escuchadas"))]
+    EMPTY = {"favorites": N_("Pulsa el corazón de una canción para guardarla aquí."),
+             "recent": N_("Aquí aparecerán las canciones que vayas escuchando."),
+             "top": N_("Aquí aparecerán tus canciones más escuchadas.")}
+
     def __init__(self):
         super().__init__()
+        self.tab = "favorites"
+        self.lists = {key: [] for key, _ in self.TABS}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(label(tr("Favoritos"), "heading"))
+        bar = QHBoxLayout()
+        self.buttons = {}
+        for key, text in self.TABS:
+            button = QPushButton(tr(text))
+            button.setCheckable(True)
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda _=False, k=key: self.set_tab(k))
+            self.buttons[key] = button
+            bar.addWidget(button)
+        bar.addStretch(1)
+        self.erase = QPushButton(tr("Borrar historial"))
+        self.erase.setAutoDefault(False)
+        self.erase.clicked.connect(lambda _=False: self.clear_history.emit())
+        bar.addWidget(self.erase)
+        layout.addLayout(bar)
         self.hint = label("", "muted", wrap=True)
         layout.addWidget(self.hint)
         self.view = SongList()
         layout.addWidget(self.view, 1)
+        self.set_tab("favorites", notify=False)
 
-    def show_songs(self, songs):
+    def source(self):
+        return (self.tab,)
+
+    def set_tab(self, tab, notify=True):
+        self.tab = tab
+        for key, button in self.buttons.items():
+            button.setChecked(key == tab)
+        self.erase.setVisible(tab != "favorites")
+        self.show_tab()
+        if notify:
+            self.changed.emit()
+
+    def show_tab(self):
+        songs = self.lists[self.tab]
         self.view.show_songs(songs)
-        self.hint.setText("" if songs else tr("Pulsa el corazón de una canción para guardarla aquí."))
+        self.hint.setText("" if songs else tr(self.EMPTY[self.tab]))
         self.hint.setVisible(not songs)
+
+    def show_songs(self, songs, tab="favorites"):
+        self.lists[tab] = songs
+        if tab == self.tab:
+            self.show_tab()
 
 
 class NameInput(QLineEdit):

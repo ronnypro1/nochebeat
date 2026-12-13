@@ -401,3 +401,55 @@ class RadioExtrasTest(unittest.TestCase):
             book.set_view("sort", "az")
             again = radio.RadioBook(file)
             self.assertEqual(again.view, {"mode": "fav", "genre": "jazz", "sort": "az"})
+
+
+class HistoryTest(unittest.TestCase):
+    def test_counts_orders_and_persists(self):
+        from nochebeat.core.history import History
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "historial.json"
+            clock_now = [100.0]
+            history = History(file, now=lambda: clock_now[0])
+            for path in ("a", "b", "b", "c"):
+                clock_now[0] += 1
+                history.record(path)
+            self.assertEqual(history.recent(), ["c", "b", "a"])
+            self.assertEqual(history.top()[0], "b")
+            self.assertEqual(history.top(2), ["b", "c"])  # empate a-c: gana la más reciente
+            again = History(file)
+            self.assertEqual(again.plays["b"]["count"], 2)
+            again.forget("b")
+            self.assertNotIn("b", again.recent())
+            again.clear()
+            self.assertEqual(History(file).recent(), [])
+
+    def test_damaged_file_is_ignored(self):
+        from nochebeat.core.history import History
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "historial.json"
+            file.write_text("{roto", encoding="utf-8")
+            self.assertEqual(History(file).recent(), [])
+
+
+class QueueMoveTest(unittest.TestCase):
+    def test_move_and_remove(self):
+        from nochebeat.core.playlist import Playlist
+        playlist = Playlist()
+        playlist.queue = [{"path": p} for p in "abcd"]
+        self.assertTrue(playlist.move_queued(0, 2))
+        self.assertEqual([s["path"] for s in playlist.queue], list("bcad"))
+        self.assertFalse(playlist.move_queued(0, 9))
+        self.assertTrue(playlist.remove_queued(1))
+        self.assertEqual([s["path"] for s in playlist.queue], list("bad"))
+        self.assertFalse(playlist.remove_queued(7))
+
+
+class SearchTextTest(unittest.TestCase):
+    def test_finds_by_album_and_folder(self):
+        from nochebeat.ui.song_list import search_text
+        song = {"path": "/musica/Rock Clásico/uno.mp3", "title": "Uno", "artist": "Banda",
+                "album": "Mi Álbum"}
+        text = search_text(song)
+        for wanted in ("uno", "banda", "mi álbum", "rock clásico"):
+            self.assertIn(wanted, text)
+        self.assertNotIn("musica", text)  # solo el nombre de la carpeta, no toda la ruta

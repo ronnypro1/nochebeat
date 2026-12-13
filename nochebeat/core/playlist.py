@@ -37,6 +37,19 @@ class Playlist:
     def enqueue_song(self, song):
         self.queue.append(song)
 
+    def move_queued(self, source, target):
+        """Cambia de lugar una canción de la cola; `target` es el lugar final."""
+        if not (0 <= source < len(self.queue) and 0 <= target < len(self.queue)):
+            return False
+        self.queue.insert(target, self.queue.pop(source))
+        return True
+
+    def remove_queued(self, index):
+        if 0 <= index < len(self.queue):
+            del self.queue[index]
+            return True
+        return False
+
     def replace_songs(self, songs, current=None):
         """Como `set_songs`, pero si quitaron la que suena se sigue desde su lugar."""
         before = self.position
