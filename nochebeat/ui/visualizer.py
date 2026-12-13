@@ -6,6 +6,7 @@ from PySide6.QtCore import QProcess, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter
 from PySide6.QtWidgets import QWidget
 
+from nochebeat.core import radio
 from nochebeat.core.runtime import ffmpeg_program
 from nochebeat.core.spectrum import BARS, RATE, WINDOW, levels
 from nochebeat.ui.theme import P
@@ -50,16 +51,17 @@ class Visualizer(QWidget):
         process.readyReadStandardOutput.connect(lambda: self.receive(process))
         process.finished.connect(lambda *_: self.live_ended(process))
         self.process = process
-        network = ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"] \
-            if url.startswith("http") else []
         process.start(ffmpeg_program(), [
-            "-v", "quiet", "-nostdin", *network, "-i", url, "-vn",
+            "-v", "quiet", "-nostdin", *radio.ffmpeg_input(url), "-vn",
             "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"])
 
     def live_ended(self, process):
         if process is self.process:
             self.process = None
-            process.deleteLater()
+            try:
+                process.deleteLater()
+            except RuntimeError:  # ya se borró junto con la ventana
+                pass
 
     def clear(self):
         self.live = False

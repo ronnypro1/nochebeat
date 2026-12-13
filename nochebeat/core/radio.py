@@ -123,6 +123,29 @@ def logo_candidates(station, allow_google=False):
     return result
 
 
+def ffmpeg_input(url):
+    """Argumentos de ffmpeg para leer `url`; si es de internet, que se reconecte solo."""
+    network = ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+    return [*(network if url.startswith("http") else []), "-i", url]
+
+
+def check_stream(url, opener=urllib.request.urlopen):
+    """True si la emisora responde y manda audio; False si no."""
+    try:
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with opener(request, timeout=8) as response:
+            return getattr(response, "status", 200) < 400 and bool(response.read(1))
+    except Exception:
+        return False
+
+
+def recording_name(station, when):
+    """Nombre de archivo de una grabación: emisora y fecha, sin símbolos raros."""
+    clean = "".join(c if c.isalnum() or c in " -_" else " " for c in station["name"])
+    clean = " ".join(clean.split())[:60] or "Radio"
+    return f"{clean} {when.strftime('%Y-%m-%d %H-%M')}.mp3"
+
+
 def song_for(station):
     """La emisora vista como «canción», para reutilizar el panel y el reproductor."""
     return {"path": station["url"], "title": station["name"],
@@ -169,11 +192,17 @@ class RadioBook:
     def __init__(self, file):
         self.file = Path(file)
         self.favorites, self.last = [], None
+        self.view = {"mode": "top", "genre": "", "sort": ""}  # lo último que eligió
         self.country = None  # None: todavía no eligió; "" es «todos los países»
         try:
             data = json.loads(self.file.read_text(encoding="utf-8"))
             self.favorites = [s for s in map(make_station, data.get("favorites", [])) if s]
             self.last = make_station(data.get("last") or {})
+            saved = data.get("view")
+            if isinstance(saved, dict):
+                for key in self.view:
+                    if isinstance(saved.get(key), str):
+                        self.view[key] = saved[key]
             if isinstance(data.get("country"), str):
                 self.country = data["country"]
         except (OSError, ValueError, TypeError, AttributeError):
@@ -181,7 +210,7 @@ class RadioBook:
 
     def save(self):
         _write(self.file, {"favorites": self.favorites, "last": self.last,
-                           "country": self.country})
+                           "country": self.country, "view": self.view})
 
     def is_favorite(self, station_id):
         return any(s["id"] == station_id for s in self.favorites)
@@ -207,6 +236,11 @@ class RadioBook:
     def remember(self, station):
         self.last = station
         self.save()
+
+    def set_view(self, key, value):
+        if self.view.get(key) != value:
+            self.view[key] = value
+            self.save()
 
     def set_country(self, code):
         self.country = code

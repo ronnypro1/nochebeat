@@ -64,6 +64,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.4" date="2026-12-13">
+      <description>
+        <p>Radio: remembers tab, genre and sort order; copy what is playing; check which favorites no longer respond; record a station to MP3.</p>
+      </description>
+    </release>
     <release version="0.10.3" date="2026-12-13">
       <description>
         <p>Radio: smoother live bars, a live waveform at the bottom, and no more empty song titles.</p>

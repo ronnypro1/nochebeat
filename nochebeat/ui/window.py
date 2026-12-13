@@ -1,10 +1,11 @@
 """Ventana principal: une la lógica, la interfaz y las integraciones."""
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
-from PySide6.QtGui import QIcon, QKeySequence, QShortcut
+from PySide6.QtCore import QProcess, QSettings, QStandardPaths, Qt, QTimer
+from PySide6.QtGui import QGuiApplication, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QScrollArea, QStackedWidget, QSystemTrayIcon,
                                QVBoxLayout, QWidget)
@@ -17,6 +18,7 @@ from nochebeat.core.library import read_cover, scan_folder, sort_songs
 from nochebeat.core.lists import Lists
 from nochebeat.core.player import AudioPlayer
 from nochebeat.core.playlist import MODES, Playlist
+from nochebeat.core.runtime import ffmpeg_program
 from nochebeat.core.text import wrappable
 from nochebeat.i18n import N_, tr
 from nochebeat.integrations import create_mpris
@@ -67,6 +69,7 @@ class Window(ListActions, QWidget):
         self.pending_seek = None  # segundo donde seguir al abrir la app
         self.sleep_at = None  # momento en que el temporizador pausa la música
         self.radio_book = radio.RadioBook(Path(data) / APP_ID / "radio.json")
+        self.recorder, self.recording_path = None, None  # grabación de la emisora que suena
         self.idle_station = None  # última emisora, lista para oírse con Reproducir
         self.radio_tries, self.radio_started, self.radio_waiting = 0, 0.0, False
         self.stream_title = ""
@@ -170,6 +173,8 @@ class Window(ListActions, QWidget):
                                     lambda: self.preferences.enabled("radio_google_logos"))
         self.radio_page.play.connect(self.play_station)
         self.radio_page.favorites_changed.connect(self.show_favorite)
+        self.radio_page.copy_title.connect(self.copy_radio_title)
+        self.radio_page.record.connect(self.toggle_recording)
         self.radio_page.logo_ready.connect(self.radio_logo)
         self.pages = {"songs": songs_page, "albums": self.albums_page,
                       "folders": self.folders_page, "favorites": self.favorites_page,
@@ -327,6 +332,8 @@ class Window(ListActions, QWidget):
         self.current = song
         self.idle_station = None
         self.radio_waiting = False
+        self.stop_recording()
+        self.radio_page.record_button.setEnabled(False)
         self.settings.setValue("last_was_radio", False)
         self.controls.show_live(False)
         self.queue_view.show_songs(self.playlist.queue)
@@ -366,6 +373,7 @@ class Window(ListActions, QWidget):
 
     def play_station(self, station):
         """Pone una emisora de internet; no hay duración, letra ni forma de onda."""
+        self.stop_recording()
         song = radio.song_for(station)
         self.current, self.idle_station = song, None
         self.radio_tries, self.radio_waiting = 0, False
@@ -387,6 +395,7 @@ class Window(ListActions, QWidget):
             self.mpris.new_song(song, logo)
         self.update_accent()
         self.show_favorite()
+        self.radio_page.record_button.setEnabled(True)
         threading.Thread(target=radio.register_click, args=(station["id"],),
                          daemon=True).start()
 
@@ -422,6 +431,54 @@ class Window(ListActions, QWidget):
             button.setEnabled(False)
         self.update_accent()
 
+    def copy_radio_title(self):
+        """Copia al portapapeles lo que suena (o el nombre de la emisora)."""
+        if not self.radio_playing():
+            return
+        station = self.current["station"]
+        text = (f"{self.stream_title} ({station['name']})" if self.stream_title
+                else station["name"])
+        QGuiApplication.clipboard().setText(text)
+        self.radio_page.status.setText(tr("Copiado: {title}", title=text))
+
+    def toggle_recording(self):
+        if self.recorder:
+            self.stop_recording(announce=True)
+        elif self.radio_playing():
+            self.start_recording()
+
+    def start_recording(self):
+        """Guarda lo que suena en un .mp3 (para escucharlo después; uso personal)."""
+        station = self.current["station"]
+        music = QStandardPaths.writableLocation(QStandardPaths.MusicLocation)
+        folder = Path(music) / "NocheBeat" / tr("Grabaciones")
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            self.radio_page.status.setText(tr("No se pudo crear la carpeta: {error}", error=error))
+            return
+        path = folder / radio.recording_name(station, datetime.now())
+        process = QProcess(self)
+        process.start(ffmpeg_program(), [
+            "-v", "quiet", "-y", *radio.ffmpeg_input(station["url"]), "-vn",
+            "-c:a", "libmp3lame", "-b:a", "160k", str(path)])
+        self.recorder, self.recording_path = process, path
+        self.radio_page.set_recording(str(path))
+
+    def stop_recording(self, announce=False):
+        process, path = self.recorder, self.recording_path
+        if not process:
+            return
+        self.recorder = self.recording_path = None
+        process.write(b"q")  # ffmpeg cierra bien el archivo al recibir «q»
+        if not process.waitForFinished(2000):
+            process.terminate()
+            process.waitForFinished(1000)
+        process.deleteLater()
+        self.radio_page.set_recording(None)
+        if announce:
+            self.radio_page.status.setText(tr("Grabación guardada en {path}", path=path))
+
     def step_station(self, step):
         """Con una emisora sonando, Anterior y Siguiente recorren las favoritas."""
         favorites = self.radio_book.favorites
@@ -447,6 +504,7 @@ class Window(ListActions, QWidget):
             if self.radio_tries >= 5:
                 self.controls.set_playing(False)
                 self.show_radio_text(tr("No se pudo conectar con la emisora."))
+                self.radio_page.mark_dead(self.current["station"]["id"])
                 self.radio_waiting = True
                 return
             self.radio_waiting = True
@@ -762,6 +820,7 @@ class Window(ListActions, QWidget):
             self.save_position()
         self.timer.stop()
         self.update_timer.stop()
+        self.stop_recording()
         self.hide_notice()
         self.frames.stop()
         self.visualizer.stop()

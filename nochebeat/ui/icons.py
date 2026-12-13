@@ -16,6 +16,7 @@ FILLED = {  # se rellenan además de dibujar el borde
     "play": '<path d="M8 5l11 7-11 7z"/>',
     "pause": '<path d="M7 5h3v14H7zM14 5h3v14h-3z"/>',
     "heart_on": HEART,
+    "record": '<circle cx="12" cy="12" r="6"/>',
 }
 LINES = {
     "shuffle": '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
@@ -31,6 +32,8 @@ LINES = {
     "lyrics": '<path d="M4 5h16M4 10h12M4 15h16M4 20h9"/>',
     "radio": ('<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 010 8.4M7.8 16.2a6 6 0 010-8.4'
               'M19 5a10 10 0 010 14M5 19a10 10 0 010-14"/>'),
+    "copy": '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/>',
+    "check": '<path d="M5 12l5 5 9-10"/>',
     "up": '<path d="M6 15l6-6 6 6"/>',
     "down": '<path d="M6 9l6 6 6-6"/>',
     "plus": '<path d="M12 5v14M5 12h14"/>',
