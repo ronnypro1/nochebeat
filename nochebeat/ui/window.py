@@ -372,8 +372,7 @@ class Window(ListActions, QWidget):
         self.stream_title = ""
         self.pending_seek = None
         self.player.play(station["url"])
-        self.visualizer.stop()
-        self.visualizer.clear()
+        self.visualizer.load_live(station["url"])
         self.controls.show_live(True)
         self.controls.set_playing(True)
         self.lyrics_page.message(tr("La radio en vivo no trae letra."))
@@ -458,6 +457,7 @@ class Window(ListActions, QWidget):
             self.radio_waiting = False
             self.radio_started = time.monotonic()
             self.player.play(self.current["station"]["url"])
+            self.visualizer.load_live(self.current["station"]["url"])
             self.show_radio_text()
 
     def save_position(self):
@@ -728,7 +728,8 @@ class Window(ListActions, QWidget):
 
     def animate(self):
         playing = self.current and not self.player.pause and not self.player.eof_reached
-        self.visualizer.advance(self.player.time_pos if playing else None)
+        at = 0.0 if self.radio_playing() else self.player.time_pos
+        self.visualizer.advance(at if playing else None)
 
     def tick(self):
         if self.mpris:

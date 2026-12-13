@@ -27,7 +27,7 @@ SWITCHES = {
     "time": (N_("Mostrar columna Tiempo"), True),
     "compact": (N_("Lista compacta"), False),
     "online_lyrics": (N_("Buscar letras en internet"), False),
-    "radio_google_logos": (N_("Buscar logos de radio en Google"), False),
+    "radio_google_logos": (N_("Buscar logos de radio en Google"), True),
     "check_updates": (N_("Avisar de versiones nuevas"), True),
 }
 NOTES = {
