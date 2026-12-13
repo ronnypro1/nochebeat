@@ -64,6 +64,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.2" date="2026-12-12">
+      <description>
+        <p>Fix: radio station logos now stay in the list when it refreshes.</p>
+      </description>
+    </release>
     <release version="0.10.1" date="2026-12-12">
       <description>
         <p>Radio: station logos, live audio bars, A-Z sorting. New-version notice. AppImage now carries update information.</p>
