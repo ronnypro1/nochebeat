@@ -1,20 +1,23 @@
 """Ventana principal: une la lógica, la interfaz y las integraciones."""
+import threading
 import time
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
-                               QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+                               QPushButton, QScrollArea, QStackedWidget, QSystemTrayIcon,
+                               QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT, APP_ID
 from nochebeat.core.audio_filter import mpv_filter
 from nochebeat.core import updates
-from nochebeat.core import lyrics
+from nochebeat.core import lyrics, radio
 from nochebeat.core.library import read_cover, scan_folder, sort_songs
 from nochebeat.core.lists import Lists
 from nochebeat.core.player import AudioPlayer
 from nochebeat.core.playlist import MODES, Playlist
+from nochebeat.core.text import wrappable
 from nochebeat.i18n import N_, tr
 from nochebeat.integrations import create_mpris
 from nochebeat.ui import background
@@ -28,6 +31,7 @@ from nochebeat.ui.list_actions import ListActions
 from nochebeat.ui.lyrics_page import LyricsPage, OnlineLyrics
 from nochebeat.ui.now_playing import NowPlaying
 from nochebeat.ui.popups import RoundCombo
+from nochebeat.ui.radio_page import RadioPage
 from nochebeat.ui.preferences import Preferences
 from nochebeat.ui.sidebar import Sidebar
 from nochebeat.ui.updater import UpdateBanner, Updater
@@ -35,6 +39,8 @@ from nochebeat.ui.song_list import SongList
 from nochebeat.ui.theme import set_mode, style
 from nochebeat.ui.visualizer import Visualizer
 
+
+UPDATE_CHECK_MS = 6 * 60 * 60 * 1000  # cada seis horas mientras la app esté abierta
 
 SORTS = [("title", N_("Título")), ("artist", N_("Artista")), ("recent", N_("Recientes"))]
 
@@ -60,6 +66,10 @@ class Window(ListActions, QWidget):
         self.mpris = None
         self.pending_seek = None  # segundo donde seguir al abrir la app
         self.sleep_at = None  # momento en que el temporizador pausa la música
+        self.radio_book = radio.RadioBook(Path(data) / APP_ID / "radio.json")
+        self.idle_station = None  # última emisora, lista para oírse con Reproducir
+        self.radio_tries, self.radio_started, self.radio_waiting = 0, 0.0, False
+        self.stream_title = ""
         self.saved_at = 0.0
         self.build()
         self.shortcuts()
@@ -73,8 +83,12 @@ class Window(ListActions, QWidget):
             self.resume_last()
         else:
             self.refresh_lists()
+        if self.settings.value("last_was_radio", False, type=bool):
+            self.resume_radio()
         if self.preferences.enabled("check_updates"):
             self.updater.check()
+        self.update_timer = self.every(UPDATE_CHECK_MS, self.check_updates_quietly)
+        self.tray = None  # solo existe unos segundos, para mostrar un aviso
         self.timer = self.every(200, self.tick)
         self.frames = self.every(33, self.animate)
 
@@ -151,9 +165,16 @@ class Window(ListActions, QWidget):
             self.gains = [0, 0, 0]
         self.equalizer = Equalizer(self.gains)
 
+        cache = QStandardPaths.writableLocation(QStandardPaths.CacheLocation)
+        self.radio_page = RadioPage(self.radio_book, Path(cache) / APP_ID,
+                                    lambda: self.preferences.enabled("radio_google_logos"))
+        self.radio_page.play.connect(self.play_station)
+        self.radio_page.favorites_changed.connect(self.show_favorite)
+        self.radio_page.logo_ready.connect(self.radio_logo)
         self.pages = {"songs": songs_page, "albums": self.albums_page,
                       "folders": self.folders_page, "favorites": self.favorites_page,
-                      "playlists": self.playlists_page, "queue": queue_page,
+                      "playlists": self.playlists_page, "radio": self.radio_page,
+                      "queue": queue_page,
                       "lyrics": self.lyrics_page,
                       "equalizer": self.equalizer, "settings": self.scrollable(self.preferences)}
         self.stack = QStackedWidget()
@@ -236,6 +257,8 @@ class Window(ListActions, QWidget):
         self.playlists_page.cancel_name()
         self.stack.setCurrentWidget(self.pages[name])
         self.sidebar.select(name)
+        if name == "radio":
+            self.radio_page.activate()
 
     def focus_search(self):
         self.show_page("songs")
@@ -301,6 +324,10 @@ class Window(ListActions, QWidget):
         if song is None:
             return
         self.current = song
+        self.idle_station = None
+        self.radio_waiting = False
+        self.settings.setValue("last_was_radio", False)
+        self.controls.show_live(False)
         self.queue_view.show_songs(self.playlist.queue)
         self.arrange_lists()
         self.player.play(song["path"], paused=resume is not None)
@@ -317,6 +344,8 @@ class Window(ListActions, QWidget):
 
     def resume_last(self):
         """Deja lista la última canción, en pausa y donde se quedó."""
+        if self.settings.value("last_was_radio", False, type=bool):
+            return  # la última vez sonaba una emisora; la prepara resume_radio
         path = self.settings.value("last_path", "")
         index = next((i for i, song in enumerate(self.library) if song["path"] == path), -1)
         if index < 0:
@@ -329,7 +358,111 @@ class Window(ListActions, QWidget):
         self.list_view.select(index)
         self.start(song, resume=position)
 
+    # Radio
+
+    def radio_playing(self):
+        return bool(self.current and self.current.get("radio"))
+
+    def play_station(self, station):
+        """Pone una emisora de internet; no hay duración, letra ni forma de onda."""
+        song = radio.song_for(station)
+        self.current, self.idle_station = song, None
+        self.radio_tries, self.radio_waiting = 0, False
+        self.radio_started = time.monotonic()
+        self.stream_title = ""
+        self.pending_seek = None
+        self.player.play(station["url"])
+        self.visualizer.load_live(station["url"])
+        self.controls.show_live(True)
+        self.controls.set_playing(True)
+        self.lyrics_page.message(tr("La radio en vivo no trae letra."))
+        logo = self.radio_page.logo_bytes(station)
+        self.now_playing.show_song(song, logo)
+        self.now_playing.add_button.setEnabled(False)
+        self.show_radio_text()
+        self.radio_book.remember(station)
+        self.settings.setValue("last_was_radio", True)
+        if self.mpris:
+            self.mpris.new_song(song, logo)
+        self.update_accent()
+        self.show_favorite()
+        threading.Thread(target=radio.register_click, args=(station["id"],),
+                         daemon=True).start()
+
+    def show_radio_text(self, status=""):
+        """Título grande: lo que suena (si la emisora lo dice) o su nombre."""
+        song = self.current
+        station = song["station"]
+        info = " · ".join(x for x in (station["country"], station["tags"]) if x)
+        if self.stream_title:
+            song["title"], song["artist"] = self.stream_title, station["name"]
+        else:
+            song["title"], song["artist"] = station["name"], info
+        self.now_playing.title.setText(wrappable(song["title"]))
+        self.now_playing.artist.setText(wrappable(status or song["artist"]))
+
+    def radio_logo(self, ident, data):
+        """Llegó un logo: si es el de la emisora que suena, va a la carátula."""
+        if self.radio_playing() and self.current["station"]["id"] == ident:
+            self.now_playing.artwork.loadFromData(data)
+            self.now_playing.show_cover()
+            self.update_accent()
+            if self.mpris:
+                self.mpris.new_song(self.current, data)
+
+    def resume_radio(self):
+        """Muestra la última emisora; suena al pulsar Reproducir."""
+        station = self.radio_book.last
+        if not station or self.current:
+            return
+        self.idle_station = station
+        self.now_playing.show_song(radio.song_for(station), self.radio_page.logo_bytes(station))
+        for button in (self.now_playing.heart, self.now_playing.add_button):
+            button.setEnabled(False)
+        self.update_accent()
+
+    def step_station(self, step):
+        """Con una emisora sonando, Anterior y Siguiente recorren las favoritas."""
+        favorites = self.radio_book.favorites
+        ids = [s["id"] for s in favorites]
+        now = self.current["station"]["id"]
+        if len(favorites) > 1 and now in ids:
+            self.play_station(favorites[(ids.index(now) + step) % len(favorites)])
+
+    def radio_tick(self):
+        """Lo que se revisa cada 0,2 s mientras suena una emisora."""
+        self.check_sleep()
+        title = self.player.stream_title
+        if title != self.stream_title and not self.radio_waiting:
+            self.stream_title = title
+            self.show_radio_text()
+        if self.player.time_pos and self.player.time_pos > 10:
+            self.radio_tries = 0
+        lost = self.player.just_finished() or (
+            self.player.idle and time.monotonic() - self.radio_started > 4)
+        if lost and not self.radio_waiting and not self.player.pause:
+            if self.radio_tries >= 5:
+                self.controls.set_playing(False)
+                self.show_radio_text(tr("No se pudo conectar con la emisora."))
+                self.radio_waiting = True
+                return
+            self.radio_waiting = True
+            self.show_radio_text(tr("Reconectando…"))
+            ident = self.current["station"]["id"]
+            QTimer.singleShot(3000, lambda: self.reconnect(ident))
+
+    def reconnect(self, ident):
+        if self.radio_playing() and self.current["station"]["id"] == ident and self.radio_waiting:
+            self.radio_tries += 1
+            self.radio_waiting = False
+            self.radio_started = time.monotonic()
+            self.player.play(self.current["station"]["url"])
+            self.visualizer.load_live(self.current["station"]["url"])
+            self.show_radio_text()
+
     def save_position(self):
+        if self.current and self.current.get("radio"):
+            return  # la emisora se recuerda al ponerla; no tiene posición
         if self.current:
             self.settings.setValue("last_path", self.current["path"])
             self.settings.setValue("last_pos", float(self.player.time_pos or 0))
@@ -352,6 +485,39 @@ class Window(ListActions, QWidget):
         self.preferences.show_update_status(tr("Buscando…"))
         self.updater.check(manual=True)
 
+    def check_updates_quietly(self):
+        if self.preferences.enabled("check_updates"):
+            self.updater.check()
+
+    def notify_update(self, release):
+        """Aviso del sistema, una sola vez por versión y solo si la ventana no está a la vista."""
+        version = release["version"]
+        if self.isActiveWindow() or version == self.settings.value("notified_update", ""):
+            return
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        self.settings.setValue("notified_update", version)
+        self.tray = QSystemTrayIcon(self.windowIcon() or QIcon(), self)
+        self.tray.messageClicked.connect(self.open_settings_from_notice)
+        self.tray.show()
+        self.tray.showMessage(tr("NocheBeat: versión nueva"),
+                              tr("Ya está la versión {version}. Ábrela para actualizar.",
+                                 version=version),
+                              QSystemTrayIcon.Information, 10000)
+        QTimer.singleShot(12000, self.hide_notice)
+
+    def hide_notice(self):
+        if self.tray:
+            self.tray.hide()
+            self.tray.deleteLater()
+            self.tray = None
+
+    def open_settings_from_notice(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+        self.show_page("settings")
+
     def update_checked(self, release, error, manual):
         if manual:
             if error:
@@ -364,6 +530,8 @@ class Window(ListActions, QWidget):
                     tr("Ya tienes la última versión ({version})", version=updates.version_label()))
         if release and (manual or release["version"] != self.settings.value("dismissed_update", "")):
             self.banner.show_found(release)
+        if release and not manual:
+            self.notify_update(release)
 
     # Letras y temporizador
 
@@ -387,7 +555,7 @@ class Window(ListActions, QWidget):
                 self.lyrics_page.message(tr("No se encontró la letra de esta canción."))
 
     def seek_seconds(self, seconds):
-        if self.current:
+        if self.current and not self.radio_playing():
             self.player.seek(seconds)
 
     def set_sleep(self, minutes):
@@ -421,13 +589,23 @@ class Window(ListActions, QWidget):
         self.mark_current()
 
     def next(self):
-        self.follow(self.playlist.next())
+        if self.radio_playing():
+            self.step_station(1)
+        else:
+            self.follow(self.playlist.next())
 
     def previous(self):
-        self.follow(self.playlist.previous())
+        if self.radio_playing():
+            self.step_station(-1)
+        else:
+            self.follow(self.playlist.previous())
 
     def toggle(self):
-        if not self.current:
+        if self.radio_playing() and (self.player.eof_reached or self.radio_waiting):
+            self.play_station(self.current["station"])
+        elif not self.current and self.idle_station:
+            self.play_station(self.idle_station)
+        elif not self.current:
             if self.playlist.queue:
                 self.play_queued(0)
             else:
@@ -444,11 +622,12 @@ class Window(ListActions, QWidget):
 
     def stop(self):
         self.player.pause = True
-        self.player.seek(0)
+        if not self.radio_playing():
+            self.player.seek(0)
         self.controls.set_playing(False)
 
     def seek(self, fraction):
-        if self.current and self.player.duration:
+        if self.current and not self.radio_playing() and self.player.duration:
             self.player.seek(fraction * self.player.duration)
 
     def set_volume(self, value):
@@ -482,6 +661,7 @@ class Window(ListActions, QWidget):
             tree.set_compact(wanted("compact"))
         self.arrange_lists()
         self.update_accent()
+        self.radio_page.failed.clear()  # por si se activó la búsqueda en Google
         online = wanted("online_lyrics")
         if online != self.online_lyrics:
             self.online_lyrics = online
@@ -548,12 +728,16 @@ class Window(ListActions, QWidget):
 
     def animate(self):
         playing = self.current and not self.player.pause and not self.player.eof_reached
-        self.visualizer.advance(self.player.time_pos if playing else None)
+        at = 0.0 if self.radio_playing() else self.player.time_pos
+        self.visualizer.advance(at if playing else None)
 
     def tick(self):
         if self.mpris:
             self.mpris.update()
         if not self.current:
+            return
+        if self.radio_playing():
+            self.radio_tick()
             return
         position = self.player.time_pos
         self.controls.show_progress(position, self.player.duration)
@@ -574,6 +758,8 @@ class Window(ListActions, QWidget):
         if self.pending_seek is None:
             self.save_position()
         self.timer.stop()
+        self.update_timer.stop()
+        self.hide_notice()
         self.frames.stop()
         self.visualizer.stop()
         if self.mpris:

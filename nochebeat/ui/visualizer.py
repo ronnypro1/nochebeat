@@ -5,7 +5,7 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter
 from PySide6.QtWidgets import QWidget
 
 from nochebeat.core.runtime import ffmpeg_program
-from nochebeat.core.spectrum import BARS, RATE, levels
+from nochebeat.core.spectrum import BARS, RATE, WINDOW, levels
 from nochebeat.ui.theme import P
 
 
@@ -27,9 +27,31 @@ class Visualizer(QWidget):
         self.tops = np.zeros(BARS)  # puntas que caen despacio
         self.shape, self.color_mode = "bars", "gradient"
         self.process = None
+        self.live = False  # emisora en directo: solo se guarda lo último que llegó
         self.clear()
 
+    def load_live(self, url):
+        """Emisora de internet: baja el audio aparte (gasta más internet) para dibujar las barras."""
+        self.stop()
+        self.clear()
+        self.live = True
+        process = QProcess(self)
+        process.readyReadStandardOutput.connect(lambda: self.receive(process))
+        process.finished.connect(lambda *_: self.live_ended(process))
+        self.process = process
+        network = ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"] \
+            if url.startswith("http") else []
+        process.start(ffmpeg_program(), [
+            "-v", "quiet", "-nostdin", *network, "-i", url, "-vn",
+            "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"])
+
+    def live_ended(self, process):
+        if process is self.process:
+            self.process = None
+            process.deleteLater()
+
     def clear(self):
+        self.live = False
         self._buffer = np.zeros(RATE * 240, np.float32)  # crece si hace falta
         self._count = 0
         self._odd = b""  # byte suelto de una muestra partida
@@ -53,6 +75,10 @@ class Visualizer(QWidget):
         data = self._odd + bytes(process.readAllStandardOutput())
         count = len(data) // 2
         self._odd = data[count * 2:]
+        if self.live:
+            fresh = np.frombuffer(data[:count * 2], np.int16).astype(np.float32) / 32768
+            self.samples = np.concatenate([self.samples, fresh])[-RATE * 3:]
+            return
         end = self._count + count
         if end > len(self._buffer):
             bigger = np.zeros(max(end, len(self._buffer) * 2), np.float32)
@@ -79,7 +105,12 @@ class Visualizer(QWidget):
 
     def advance(self, at):
         """Actualiza las barras; con `at` en None (pausa) caen poco a poco."""
-        target = np.zeros(BARS) if at is None else levels(self.samples, at)
+        if at is None:
+            target = np.zeros(BARS)
+        elif self.live:  # lo más reciente, un poco atrás para ir a la par del sonido
+            target = levels(self.samples, max(len(self.samples) - WINDOW - RATE // 4, 0) / RATE)
+        else:
+            target = levels(self.samples, at)
         self.heights = np.maximum(target, self.heights * 0.82)
         self.tops = np.maximum(self.heights, self.tops - 0.012)
         self.update()

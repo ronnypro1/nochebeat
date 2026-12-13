@@ -27,7 +27,13 @@ SWITCHES = {
     "time": (N_("Mostrar columna Tiempo"), True),
     "compact": (N_("Lista compacta"), False),
     "online_lyrics": (N_("Buscar letras en internet"), False),
+    "radio_google_logos": (N_("Buscar logos de radio en Google"), True),
     "check_updates": (N_("Avisar de versiones nuevas"), True),
+}
+NOTES = {
+    "online_lyrics": N_("Para las canciones sin letra. Envía el título y el artista a lrclib.net."),
+    "radio_google_logos": N_("Para las emisoras sin logo. Pide a Google el ícono del sitio web "
+                             "de la emisora; Google ve la dirección de ese sitio."),
 }
 SHAPES = [(N_("Barras finas"), "bars"), (N_("Bloques"), "blocks"), (N_("Espejo"), "mirror")]
 VISUAL_COLORS = [(N_("Degradado"), "gradient"), (N_("Mi color"), "solid"), (N_("Arcoíris"), "rainbow"),
@@ -70,8 +76,8 @@ class Preferences(QWidget):
             box.toggled.connect(lambda on, k=key: self.save(k, on))
             layout.addWidget(box)
             self.boxes[key] = box
-            if key == "online_lyrics":
-                note = QLabel(tr("Para las canciones sin letra. Envía el título y el artista a lrclib.net."))
+            if key in NOTES:
+                note = QLabel(tr(NOTES[key]))
                 note.setObjectName("muted")
                 note.setWordWrap(True)
                 layout.addWidget(note)

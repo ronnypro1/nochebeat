@@ -84,3 +84,23 @@ class AudioPlayer:
     @property
     def eof_reached(self):
         return self._mpv.eof_reached
+
+    @property
+    def idle(self):
+        """True si mpv no tiene nada cargado (por ejemplo, una emisora que no conectó)."""
+        try:
+            return bool(self._mpv.idle_active)
+        except Exception:
+            return False
+
+    @property
+    def stream_title(self):
+        """Título que la emisora envía mientras suena (ICY), o ''."""
+        try:
+            data = self._mpv.metadata or {}
+            for key, value in data.items():
+                if str(key).lower() == "icy-title":
+                    return str(value).strip()
+        except Exception:
+            pass
+        return ""

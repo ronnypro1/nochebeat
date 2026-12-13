@@ -99,5 +99,16 @@ install -m755 "$ROOT/packaging/appimage/AppRun" "$APPDIR/AppRun"
 
 echo "==> Empaquetando"
 rm -f "$OUT"
-ARCH=x86_64 "$TOOLS/appimagetool" --no-appstream "$APPDIR" "$OUT"
-ls -lh "$OUT"
+# Información de actualización: AppImageUpdate y otras herramientas buscan aquí la versión nueva.
+# Con zsyncmake instalado (paquete «zsync») también se crea el .zsync que va junto al AppImage.
+UPDATE="gh-releases-zsync|ronnypro1|nochebeat|latest|NocheBeat-x86_64.AppImage.zsync"
+rm -f "$OUT.zsync" "$ROOT/NocheBeat-x86_64.AppImage.zsync"
+if command -v zsyncmake >/dev/null 2>&1; then
+    ARCH=x86_64 "$TOOLS/appimagetool" --no-appstream -u "$UPDATE" "$APPDIR" "$OUT"
+    # appimagetool deja el .zsync en la carpeta actual: se pasa junto al AppImage
+    [ -f "$ROOT/NocheBeat-x86_64.AppImage.zsync" ] && mv "$ROOT/NocheBeat-x86_64.AppImage.zsync" "$OUT.zsync"
+else
+    echo "Aviso: sin zsyncmake no se crea el .zsync (sudo apt install zsync)." >&2
+    ARCH=x86_64 "$TOOLS/appimagetool" --no-appstream -u "$UPDATE" "$APPDIR" "$OUT"
+fi
+ls -lh "$OUT" "$OUT.zsync" 2>/dev/null || ls -lh "$OUT"

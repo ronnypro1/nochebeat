@@ -81,6 +81,7 @@ QPushButton:pressed {{ background: {soft}; }}
 QPushButton#nav {{ background: transparent; text-align: left; padding: 11px 12px; }}
 QPushButton#nav:hover {{ background: rgba({P.ink}, 25); }}
 QPushButton#nav:checked {{ background: {soft}; border-color: {accent}; }}
+QPushButton:checked {{ background: {soft}; border-color: {accent}; }}
 QPushButton#round {{ border-radius: 26px; padding: 0; }}
 QPushButton#flat {{ background: transparent; border-radius: 24px; padding: 0; }}
 QPushButton#play {{ background: {accent}; border-radius: 34px; padding: 0; }}
