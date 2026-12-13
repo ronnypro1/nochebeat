@@ -446,7 +446,7 @@ class QueueMoveTest(unittest.TestCase):
 
 class SearchTextTest(unittest.TestCase):
     def test_finds_by_album_and_folder(self):
-        from nochebeat.ui.song_list import search_text
+        from nochebeat.core.text import search_text
         song = {"path": "/musica/Rock Clásico/uno.mp3", "title": "Uno", "artist": "Banda",
                 "album": "Mi Álbum"}
         text = search_text(song)

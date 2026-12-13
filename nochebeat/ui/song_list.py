@@ -1,12 +1,10 @@
 """Tabla de canciones con miniaturas, usada por la lista y por la cola."""
-from pathlib import Path
-
 from PySide6.QtCore import QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTreeWidget, QTreeWidgetItem
 
 from nochebeat.core.library import read_cover
-from nochebeat.core.text import clock
+from nochebeat.core.text import clock, search_text
 from nochebeat.i18n import tr
 
 _thumbnails = {}  # ruta -> miniatura ya preparada
@@ -25,12 +23,6 @@ def thumbnail(path, side=80):
         _thumbnails[key] = QIcon(picture.scaled(side, side, Qt.KeepAspectRatioByExpanding,
                                                 Qt.SmoothTransformation))
     return _thumbnails[key]
-
-
-def search_text(song):
-    """Lo que busca el buscador: título, artista, álbum y nombre de la carpeta."""
-    folder = Path(song["path"]).parent.name
-    return f'{song["title"]} {song["artist"]} {song.get("album", "")} {folder}'.casefold()
 
 
 class SongList(QTreeWidget):
