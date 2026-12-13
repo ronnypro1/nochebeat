@@ -53,7 +53,7 @@ jobs:
           sudo apt-get install -y patchelf libmpv1 ffmpeg desktop-file-utils \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
             libxcb-render-util0 libxcb-shape0 libxcb-xkb1 libxkbcommon-x11-0 \
-            libgl1 libegl1 libfontconfig1 libdbus-1-3 libxkbcommon0
+            libgl1 libegl1 libfontconfig1 libdbus-1-3 libxkbcommon0 zsync
           pip install uv
       - name: Revisar el acceso directo
         run: desktop-file-validate packaging/linux/io.github.ronnypro1.NocheBeat.desktop
@@ -62,10 +62,16 @@ jobs:
       - name: Probar el AppImage (ventana sin pantalla, mpv y ffmpeg)
         run: |
           ./dist/NocheBeat-x86_64.AppImage --appimage-extract-and-run --python packaging/smoke_test.py
+      - name: Revisar que trae la información de actualización
+        run: |
+          test -s dist/NocheBeat-x86_64.AppImage.zsync
+          strings dist/NocheBeat-x86_64.AppImage | grep -q "gh-releases-zsync|ronnypro1|nochebeat"
       - uses: actions/upload-artifact@v7
         with:
           name: nochebeat-appimage
-          path: dist/*.AppImage
+          path: |
+            dist/*.AppImage
+            dist/*.zsync
       - name: Subir a Releases
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -76,7 +82,7 @@ jobs:
             gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break
             sleep 20
           done
-          gh release upload "$GITHUB_REF_NAME" dist/*.AppImage --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/*.AppImage dist/*.zsync --clobber
 
   # Experimental: mientras no se confirme que arma bien, un fallo aquí no frena el resto.
   flatpak:

@@ -83,6 +83,8 @@ EN = {
     "País": "Country",
     "Género": "Genre",
     "Todo el mundo": "Worldwide",
+    "NocheBeat: versión nueva": "NocheBeat: new version",
+    "Ya está la versión {version}. Ábrela para actualizar.": "Version {version} is out. Open the app to update.",
     "Todos": "All",
     "Cargando…": "Loading…",
     "Aún no tienes favoritas. Marca una con el corazón.": "You have no favorites yet. Mark one with the heart.",

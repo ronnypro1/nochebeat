@@ -4,9 +4,10 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
-                               QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+                               QPushButton, QScrollArea, QStackedWidget, QSystemTrayIcon,
+                               QVBoxLayout, QWidget)
 
 from nochebeat.config import ACCENT, APP_ID
 from nochebeat.core.audio_filter import mpv_filter
@@ -38,6 +39,8 @@ from nochebeat.ui.song_list import SongList
 from nochebeat.ui.theme import set_mode, style
 from nochebeat.ui.visualizer import Visualizer
 
+
+UPDATE_CHECK_MS = 6 * 60 * 60 * 1000  # cada seis horas mientras la app esté abierta
 
 SORTS = [("title", N_("Título")), ("artist", N_("Artista")), ("recent", N_("Recientes"))]
 
@@ -84,6 +87,8 @@ class Window(ListActions, QWidget):
             self.resume_radio()
         if self.preferences.enabled("check_updates"):
             self.updater.check()
+        self.update_timer = self.every(UPDATE_CHECK_MS, self.check_updates_quietly)
+        self.tray = None  # solo existe unos segundos, para mostrar un aviso
         self.timer = self.every(200, self.tick)
         self.frames = self.every(33, self.animate)
 
@@ -480,6 +485,39 @@ class Window(ListActions, QWidget):
         self.preferences.show_update_status(tr("Buscando…"))
         self.updater.check(manual=True)
 
+    def check_updates_quietly(self):
+        if self.preferences.enabled("check_updates"):
+            self.updater.check()
+
+    def notify_update(self, release):
+        """Aviso del sistema, una sola vez por versión y solo si la ventana no está a la vista."""
+        version = release["version"]
+        if self.isActiveWindow() or version == self.settings.value("notified_update", ""):
+            return
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        self.settings.setValue("notified_update", version)
+        self.tray = QSystemTrayIcon(self.windowIcon() or QIcon(), self)
+        self.tray.messageClicked.connect(self.open_settings_from_notice)
+        self.tray.show()
+        self.tray.showMessage(tr("NocheBeat: versión nueva"),
+                              tr("Ya está la versión {version}. Ábrela para actualizar.",
+                                 version=version),
+                              QSystemTrayIcon.Information, 10000)
+        QTimer.singleShot(12000, self.hide_notice)
+
+    def hide_notice(self):
+        if self.tray:
+            self.tray.hide()
+            self.tray.deleteLater()
+            self.tray = None
+
+    def open_settings_from_notice(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+        self.show_page("settings")
+
     def update_checked(self, release, error, manual):
         if manual:
             if error:
@@ -492,6 +530,8 @@ class Window(ListActions, QWidget):
                     tr("Ya tienes la última versión ({version})", version=updates.version_label()))
         if release and (manual or release["version"] != self.settings.value("dismissed_update", "")):
             self.banner.show_found(release)
+        if release and not manual:
+            self.notify_update(release)
 
     # Letras y temporizador
 
@@ -717,6 +757,8 @@ class Window(ListActions, QWidget):
         if self.pending_seek is None:
             self.save_position()
         self.timer.stop()
+        self.update_timer.stop()
+        self.hide_notice()
         self.frames.stop()
         self.visualizer.stop()
         if self.mpris:
