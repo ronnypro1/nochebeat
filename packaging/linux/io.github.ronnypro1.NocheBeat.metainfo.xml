@@ -64,6 +64,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.3" date="2026-12-13">
+      <description>
+        <p>Radio: smoother live bars, a live waveform at the bottom, and no more empty song titles.</p>
+      </description>
+    </release>
     <release version="0.10.2" date="2026-12-12">
       <description>
         <p>Fix: radio station logos now stay in the list when it refreshes.</p>

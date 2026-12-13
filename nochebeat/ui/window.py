@@ -189,6 +189,7 @@ class Window(ListActions, QWidget):
         self.now_playing.add.connect(self.show_add_menu)
 
         self.controls = Controls()
+        self.visualizer.envelope.connect(self.controls.waveform.set_live_levels)
         self.controls.previous.connect(self.previous)
         self.controls.toggle.connect(self.toggle)
         self.controls.next.connect(self.next)
@@ -433,6 +434,8 @@ class Window(ListActions, QWidget):
         """Lo que se revisa cada 0,2 s mientras suena una emisora."""
         self.check_sleep()
         title = self.player.stream_title
+        if not title.strip(" -–—"):
+            title = ""  # algunas emisoras mandan solo un guion
         if title != self.stream_title and not self.radio_waiting:
             self.stream_title = title
             self.show_radio_text()

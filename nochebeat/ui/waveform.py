@@ -3,11 +3,17 @@ from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+import numpy as np
+
 from nochebeat.core.spectrum import peaks
 from nochebeat.i18n import tr
 from nochebeat.ui.theme import P
 
 BARS = 140
+
+
+def peaks_from(values):
+    return np.array(values, dtype=float)
 
 
 class Waveform(QWidget):
@@ -26,6 +32,15 @@ class Waveform(QWidget):
 
     def set_samples(self, samples):
         self.heights = peaks(samples, BARS)
+        self.update()
+
+    def set_live_levels(self, values):
+        """Emisora: la onda va corriendo de derecha a izquierda con el volumen reciente."""
+        top = max(max(values, default=0.0), 0.05)
+        shown = [min(v / top, 1.0) for v in values]
+        shown = [0.0] * (BARS - len(shown)) + shown
+        self.heights = peaks_from(shown)
+        self.fraction = 1.0
         self.update()
 
     def set_color(self, color):
