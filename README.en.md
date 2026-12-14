@@ -154,8 +154,19 @@ Windows: *Settings → Apps → NocheBeat → Uninstall* (the portable version i
 - Delete a song from disk: right-click → "Delete from disk…". It asks for confirmation and moves the file to the trash, so it can be restored
 - List order: title, artist or recent
 - Visualizer that follows the audio
-- Favorites has **Recent** and **Most played** tabs (a song counts after 30 s of playing); search finds by title, artist, album or folder; the queue can be reordered by dragging; optional system tray icon with pause, previous and next (Settings)
-- Internet radio (“Radio” section): search stations by name, country and genre, keep ordered favorites, resume the last one, see the logo and the live song title. Uses the open [radio-browser.info](https://www.radio-browser.info) directory. Lists are cached for 6 hours to save data. Favorites live in `~/.local/share/nochebeat/radio.json`. It remembers the tab, genre and sort order. You can copy what is playing, check which favorites no longer respond, and **record** a station to MP3 (in `Music/NocheBeat/Recordings`, for personal use only: respect copyright law in your country). Logo lookup on Google is optional (Settings, off by default)
+- Favorites has **Recent** and **Most played** tabs (a song counts after 30 s of playing)
+- Search finds by title, artist, album or folder
+- The queue can be reordered by dragging (or right-click: move up, move down, remove)
+- Optional system tray icon with pause, previous and next; it can keep playing when you close the window (Settings)
+- New-version notice as a system notification (once per version, when the window is not in view)
+- **Internet radio** (“Radio” section), using the open [radio-browser.info](https://www.radio-browser.info) directory:
+  - Search by name, country and genre; sort by popularity or A-Z
+  - Favorites with your own order; remembers the last station, tab, genre and sort order
+  - Shows each station's logo and the live song title; the visualizer and the waveform move with the radio
+  - “Check favorites” marks the ones that no longer respond; copy what is playing
+  - **Record** a station to MP3 in `Music/NocheBeat/Recordings` (personal use only: respect copyright law in your country)
+  - Lists are cached for 6 hours to save data. Favorites live in `~/.local/share/nochebeat/radio.json`
+  - Logo lookup on Google is optional (Settings)
 - Bass, mids and treble equalizer
 - Interface color from the cover
 - Settings: 14 neon colors or your own, visualizer, columns and compact list
@@ -168,7 +179,7 @@ Windows: *Settings → Apps → NocheBeat → Uninstall* (the portable version i
       app.py          startup
       config.py       shared values
       i18n.py         languages (Spanish base text + English translations)
-      core/           logic without interface: library, lists, audio
+      core/           logic without interface: library, lists, history, radio, audio
       ui/             window, panels, theme and icons
       integrations/   system connection (MPRIS)
       assets/         icon
@@ -179,6 +190,10 @@ Windows: *Settings → Apps → NocheBeat → Uninstall* (the portable version i
 ## Tests
 
     python -m unittest discover -s tests -t .
+
+## Privacy
+
+NocheBeat collects no personal data and uses no accounts. It goes online only to: check for a new version (GitHub); **Radio** (the radio-browser.info directory and the address of each station you listen to); and, **only if you turn them on**, online lyrics (lrclib.net: title and artist) and radio logos through Google (the station's website). Everything else (library, lists, history and favorites) stays on your computer.
 
 ## License
 

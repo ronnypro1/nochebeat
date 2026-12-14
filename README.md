@@ -147,8 +147,19 @@ Windows: *Configuración → Aplicaciones → NocheBeat → Desinstalar* (la ver
 - Letras sincronizadas: resalta la línea que suena y puedes hacer clic en una para saltar a ella. Lee la
   letra del archivo (MP3, FLAC, Ogg/Opus, M4A) o de un `.lrc` con el mismo nombre; si no hay, puede
   buscarla en [LRCLIB](https://lrclib.net) (opcional, apagado por defecto)
-- Favoritos tiene pestañas **Recientes** y **Más escuchadas** (una canción cuenta tras 30 s sonando); el buscador encuentra por título, artista, álbum o carpeta; la cola se reordena arrastrando; icono opcional en la bandeja del sistema con pausa, anterior y siguiente (Ajustes)
-- Radio por internet (sección «Radio»): busca emisoras por nombre, país y género, guarda favoritas (con orden), recuerda la última, muestra el logo y el título de la canción que suena. Usa el directorio abierto [radio-browser.info](https://www.radio-browser.info). Las listas se guardan 6 horas para gastar menos internet. Las favoritas están en `~/.local/share/nochebeat/radio.json`. Recuerda la pestaña, el género y el orden. Puedes copiar lo que suena, revisar qué favoritas ya no responden y **grabar** una emisora a MP3 (en `Música/NocheBeat/Grabaciones`, solo para uso personal: respeta los derechos de autor de tu país). Buscar logos en Google es opcional (Ajustes, apagado por defecto)
+- Favoritos tiene pestañas **Recientes** y **Más escuchadas** (una canción cuenta tras 30 s sonando)
+- El buscador encuentra por título, artista, álbum o carpeta
+- La cola se reordena arrastrando (o con clic derecho: subir, bajar, quitar)
+- Icono opcional en la bandeja del sistema con pausa, anterior y siguiente; puede seguir sonando al cerrar la ventana (Ajustes)
+- Aviso de versión nueva con una notificación del sistema (una vez por versión, si la ventana no está a la vista)
+- **Radio por internet** (sección «Radio»), con el directorio abierto [radio-browser.info](https://www.radio-browser.info):
+  - Busca por nombre, país y género; ordena por popularidad o de la A a la Z
+  - Favoritas con orden propio, y recuerda la última emisora, la pestaña, el género y el orden
+  - Muestra el logo de cada emisora y el título de la canción que suena; el visualizador y la onda se mueven con la radio
+  - «Revisar favoritas» marca las que ya no responden; copiar lo que suena
+  - **Grabar** una emisora a MP3 en `Música/NocheBeat/Grabaciones` (solo para uso personal: respeta los derechos de autor de tu país)
+  - Las listas se guardan 6 horas para gastar menos internet. Las favoritas están en `~/.local/share/nochebeat/radio.json`
+  - Buscar logos en Google es opcional (Ajustes)
 - Recuerda la última canción y el segundo donde te quedaste
 - Temporizador para dormir (15 minutos a 2 horas)
 - Visualizador de 48 barras finas con tres formas (barras, bloques, espejo) y cuatro colores (degradado, tu color, arcoíris, por altura), y tres temas: neón (oscuro), negro y claro. Todo en Ajustes
@@ -168,7 +179,7 @@ Windows: *Configuración → Aplicaciones → NocheBeat → Desinstalar* (la ver
       app.py          arranque
       config.py       valores comunes
       i18n.py         idiomas (textos en español + traducción al inglés)
-      core/           lógica sin interfaz: biblioteca, listas, audio
+      core/           lógica sin interfaz: biblioteca, listas, historial, radio, audio
       ui/             ventana, paneles, tema e iconos
       integrations/   conexión con el sistema (MPRIS)
       assets/         icono
@@ -186,7 +197,7 @@ Firma de código gratuita de [SignPath.io](https://signpath.io), con certificado
 
 - Los instaladores de Windows todavía no están firmados. Se firmarán cuando SignPath Foundation apruebe el proyecto.
 - **Autor, revisor y aprobador:** [ronnypro1](https://github.com/ronnypro1). Cada versión firmada se construye en GitHub Actions desde este código y se aprueba a mano.
-- **Privacidad:** NocheBeat no recopila ni envía datos personales. Solo consulta GitHub para saber si hay una versión nueva.
+- **Privacidad:** NocheBeat no recopila datos personales ni usa cuentas. Se conecta a internet solo para: saber si hay una versión nueva (GitHub); la **Radio** (el directorio radio-browser.info y la dirección de cada emisora que escuchas); y, **solo si lo activas**, las letras en internet (lrclib.net: título y artista) y los logos de radio vía Google (el sitio web de la emisora). Todo lo demás (biblioteca, listas, historial y favoritos) queda en tu equipo.
 
 ## Licencia
 
