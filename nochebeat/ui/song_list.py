@@ -117,7 +117,7 @@ class SongList(QTreeWidget):
         self.filter_text = text
         wanted = text.strip().casefold()
         for i, song in enumerate(self.songs):
-            found = wanted in search_text(song)
+            found = not wanted or wanted in search_text(song)  # sin búsqueda, ni se mira
             self.topLevelItem(i).setHidden(not found)
 
     def visible_indexes(self):

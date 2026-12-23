@@ -1,9 +1,10 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from nochebeat.core.audio_filter import mpv_filter
-from nochebeat.core import lyrics
+from nochebeat.core import library, lyrics
 from nochebeat.core.library import sort_songs
 from nochebeat.core.lists import Lists
 from nochebeat.core.playlist import Playlist
@@ -453,3 +454,64 @@ class SearchTextTest(unittest.TestCase):
         for wanted in ("uno", "banda", "mi álbum", "rock clásico"):
             self.assertIn(wanted, text)
         self.assertNotIn("musica", text)  # solo el nombre de la carpeta, no toda la ruta
+
+
+class LibraryCacheTest(unittest.TestCase):
+    """La caché solo vuelve a leer lo nuevo o cambiado."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.music = self.root / "musica"
+        (self.music / "sub").mkdir(parents=True)
+        (self.music / "a.mp3").write_bytes(b"uno")
+        (self.music / "sub" / "b.ogg").write_bytes(b"dos")
+        (self.music / "notas.txt").write_bytes(b"no es musica")
+        self.cache = library.LibraryCache(self.root / "cache" / "biblioteca.json")
+        self.read = []
+        patcher = mock.patch.object(library, "read_song", self.fake_read)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def fake_read(self, path):
+        self.read.append(path.name)
+        return {"path": str(path), "title": path.stem, "artist": "", "album": "", "track": 0,
+                "length": 3.5, "added": path.stat().st_mtime}
+
+    def scan(self):
+        self.read.clear()
+        return [song["title"] for song in self.cache.scan(self.music)]
+
+    def test_second_time_reads_nothing(self):
+        self.assertEqual(self.scan(), ["a", "b"])
+        self.assertEqual(self.read, ["a.mp3", "b.ogg"])
+        self.assertEqual(self.scan(), ["a", "b"])
+        self.assertEqual(self.read, [])
+        self.assertEqual([s["title"] for s in self.cache.load(self.music)], ["a", "b"])
+
+    def test_reads_only_new_and_changed_and_forgets_deleted(self):
+        self.scan()
+        (self.music / "a.mp3").write_bytes(b"uno cambiado")
+        (self.music / "c.flac").write_bytes(b"tres")
+        (self.music / "sub" / "b.ogg").unlink()
+        self.assertEqual(self.scan(), ["a", "c"])
+        self.assertEqual(self.read, ["a.mp3", "c.flac"])
+        self.assertEqual([s["title"] for s in self.cache.load(self.music)], ["a", "c"])
+
+    def test_other_folder_or_damaged_file_starts_over(self):
+        self.scan()
+        self.assertEqual(self.cache.load(self.root), [])
+        for damaged in ("{esto no es json", "[1]", '{"version": 1}'):
+            self.cache.file.write_text(damaged, encoding="utf-8")
+            self.assertEqual(self.cache.load(self.music), [])
+        self.assertEqual(self.scan(), ["a", "b"])
+        self.assertEqual(len(self.read), 2)
+
+    def test_unreadable_song_is_tried_again(self):
+        def unreadable(path):
+            return dict(self.fake_read(path), length=0)
+        with mock.patch.object(library, "read_song", unreadable):
+            self.scan()
+            self.scan()
+        self.assertEqual(len(self.read), 2)
