@@ -1,10 +1,12 @@
 """Ventana principal: une la lógica, la interfaz y las integraciones."""
+import os
+import sys
 import threading
 import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, QSettings, QStandardPaths, Qt, QTimer
+from PySide6.QtCore import QProcess, QSettings, QStandardPaths, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QScrollArea, QStackedWidget, QSystemTrayIcon,
@@ -14,7 +16,7 @@ from nochebeat.config import ACCENT, APP_ID
 from nochebeat.core.audio_filter import mpv_filter
 from nochebeat.core import updates
 from nochebeat.core import lyrics, radio
-from nochebeat.core.library import read_cover, scan_folder, sort_songs
+from nochebeat.core.library import LibraryCache, read_cover, sort_songs
 from nochebeat.core.history import History
 from nochebeat.core.lists import Lists
 from nochebeat.core.player import AudioPlayer
@@ -50,6 +52,8 @@ SORTS = [("title", N_("Título")), ("artist", N_("Artista")), ("recent", N_("Rec
 
 
 class Window(ListActions, QWidget):
+    scanned = Signal(int, object)  # la carpeta terminó de leerse (en otro hilo)
+
     def __init__(self):
         super().__init__()
         self.setWindowTitle("NocheBeat")
@@ -62,6 +66,7 @@ class Window(ListActions, QWidget):
                                  self.settings.value("shuffle", False, type=bool))
         self.current = None  # canción que suena
         self.library = []  # canciones de la carpeta abierta
+        self.scan_ticket, self.scanning, self.resume_pending = 0, False, False
         self.source = ("songs",)  # de dónde sale lo que se reproduce
         data = QStandardPaths.writableLocation(QStandardPaths.GenericDataLocation)
         self.lists = Lists(Path(data) / APP_ID / "listas.json")
@@ -85,11 +90,15 @@ class Window(ListActions, QWidget):
         self.restore()
         cache = QStandardPaths.writableLocation(QStandardPaths.CacheLocation)
         self.mpris = create_mpris(self, Path(cache) / APP_ID)
+        self.library_cache = LibraryCache(Path(cache) / APP_ID / "biblioteca.json")
+        self.scanned.connect(self.on_scanned)
         folder = self.settings.value("folder", "") or QStandardPaths.writableLocation(
             QStandardPaths.MusicLocation)
         if folder and Path(folder).is_dir():
             self.load_folder(folder)
             self.resume_last()
+            # La primera vez no hay nada guardado: se retoma al terminar de leer.
+            self.resume_pending = self.current is None
         else:
             self.refresh_lists()
         if self.settings.value("last_was_radio", False, type=bool):
@@ -314,18 +323,60 @@ class Window(ListActions, QWidget):
             self.load_folder(folder)
 
     def load_folder(self, folder):
-        self.library = sort_songs(scan_folder(folder), self.sort_mode())
+        """Muestra al instante lo ya conocido y revisa la carpeta sin congelar la ventana."""
+        self.settings.setValue("folder", folder)
+        self.scan_ticket += 1
+        self.scanning = True
+        self.source = ("songs",)
+        self.show_library(self.library_cache.load(folder))
+        self.playlist.set_songs(list(self.library), self.current)
+        threading.Thread(target=self.scan, args=(folder, self.scan_ticket), daemon=True).start()
+
+    def scan(self, folder, ticket):
+        """Corre en otro hilo: aquí no se toca la interfaz."""
+        try:
+            songs = self.library_cache.scan(folder)
+        except Exception as error:  # la app sigue con lo que ya tenía
+            print(f"No se pudo leer la carpeta: {error}", file=sys.stderr)
+            songs = None
+        try:
+            self.scanned.emit(ticket, songs)
+        except RuntimeError:
+            pass  # la ventana ya se cerró
+
+    def on_scanned(self, ticket, songs):
+        if ticket != self.scan_ticket:
+            return  # mientras tanto se abrió otra carpeta
+        self.scanning = False
+        if songs is not None:
+            # Lo que se haya borrado mientras se leía no vuelve a aparecer.
+            songs = sort_songs([s for s in songs if os.path.exists(s["path"])], self.sort_mode())
+            if songs != self.library:
+                self.show_library(songs)
+        if not self.current and not self.idle_station:
+            self.show_library_hint()
+        if self.resume_pending:
+            self.resume_pending = False
+            if not self.current:
+                self.resume_last()
+
+    def show_library(self, songs):
+        self.library = sort_songs(songs, self.sort_mode())
         self.list_view.show_songs(self.library)
         self.list_view.filter(self.search.text())
-        self.source = ("songs",)
-        self.playlist.set_songs(list(self.library), self.current)
         self.refresh_groups()
         self.refresh_lists()
-        if not self.current:
-            self.now_playing.artist.setText(
-                tr("Doble clic en una canción") if self.library
-                else tr("Abre una carpeta para empezar"))
-        self.settings.setValue("folder", folder)
+        if not self.current and not self.idle_station:
+            self.show_library_hint()
+
+    def show_library_hint(self):
+        if self.library:
+            text = tr("Doble clic en una canción")
+        elif self.scanning:
+            text = tr("Leyendo tu música…")
+        else:
+            text = tr("Abre una carpeta para empezar")
+        self.now_playing.artist.setText(text)
 
     def enqueue(self, song):
         self.playlist.enqueue_song(song)
@@ -369,7 +420,7 @@ class Window(ListActions, QWidget):
             return  # la última vez sonaba una emisora; la prepara resume_radio
         path = self.settings.value("last_path", "")
         index = next((i for i, song in enumerate(self.library) if song["path"] == path), -1)
-        if index < 0:
+        if index < 0 or not os.path.isfile(path):
             return
         try:
             position = float(self.settings.value("last_pos", 0))

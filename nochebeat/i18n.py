@@ -166,6 +166,7 @@ EN = {
     "Clic derecho en una canción para añadirla.": "Right-click a song to add it.",
     "No hay canciones con álbum en esta carpeta.": "There are no songs with an album in this folder.",
     "Abre una carpeta con música para verla aquí.": "Open a folder with music to see it here.",
+    "Leyendo tu música…": "Reading your music…",
     "Doble clic en una canción": "Double-click a song",
     "Abre una carpeta para empezar": "Open a folder to start",
     "Buscando…": "Checking…",
